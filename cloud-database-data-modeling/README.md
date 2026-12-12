@@ -1,6 +1,6 @@
-# Person 3 — SQL DWH, analytics views and Discord alerts
+# Cloud Database & Data Modeling
 
-Person 3 implementation for NabdMasr: Azure SQL staging and three independent star schemas, transactional loading with source-identity deduplication, five dashboard views, and a Python Azure Function for Discord traffic alerts.
+Implementation owned by **Omar Ebied**, whose documented project role is **Cloud Database & Data Modeling**. Scope: Azure SQL staging and three independent star schemas, transactional loading with source-identity deduplication, five dashboard views, and a Python Azure Function for Discord traffic alerts.
 
 ## Layout
 

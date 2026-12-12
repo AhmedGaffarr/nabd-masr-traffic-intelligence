@@ -1,4 +1,4 @@
--- Person 3 runs this helper AFTER showing the synthetic jam on the live map,
+-- The database/modeling owner runs this helper AFTER showing the synthetic jam on the live map,
 -- and BEFORE importing its Capture files. No demo is registered on install.
 CREATE OR ALTER PROCEDURE staging.usp_record_demo
     @corridor_id varchar(50),

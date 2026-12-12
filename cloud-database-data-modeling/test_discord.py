@@ -1,4 +1,4 @@
-"""Send one synthetic TEST alert through the Person 3 Function."""
+"""Send one synthetic TEST alert through the traffic alert Function."""
 
 import getpass
 import json
