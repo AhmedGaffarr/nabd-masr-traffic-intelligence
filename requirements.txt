@@ -1,0 +1,10 @@
+azure-eventhub>=5.11.0
+pandas>=2.2.0
+plotly>=5.22.0
+pydeck>=0.9.1
+pymssql>=2.3.0
+pytest>=8.0.0
+python-dotenv>=1.0.1
+requests>=2.31.0
+streamlit>=1.37.0
+streamlit-autorefresh>=1.0.1
