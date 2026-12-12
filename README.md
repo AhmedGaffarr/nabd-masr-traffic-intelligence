@@ -1,4 +1,4 @@
-# Egypt Traffic & Transit Intelligence on Azure
+# NabdMasr (نبض مصر) — Egypt Traffic & Transit Intelligence on Azure
 
 **Real-Time Spatial Traffic Monitoring, Stream Analytics & Predictive Corridor Intelligence for Greater Cairo & Alexandria**
 
@@ -6,7 +6,7 @@
 
 | Field | Details |
 | :--- | :--- |
-| **Project Name** | Egypt Traffic & Transit Intelligence on Azure |
+| **Project Name** | NabdMasr (نبض مصر) — Egypt Traffic & Transit Intelligence on Azure |
 | **Track** | Data Engineering & Cloud Streaming Analytics |
 | **Team Leader** | Ahmed Daoud |
 | **Team Members** | Ahmed Mohammed (Ingestion), Ahmed Hassan (Stream Analytics), Omar Ebied (Azure SQL & Modeling), Ahmed Daoud (Spatial Dashboard & Presentation) |
@@ -30,7 +30,7 @@
 ### 1.1 Project Idea & Overview
 
 **Project Concept:**  
-*Egypt Traffic & Transit Intelligence* is an end-to-end, real-time cloud data engineering platform built on Microsoft Azure to ingest, process, store, and visualize live traffic congestion, public transit GPS telemetry, and weather impact across Egypt's busiest arterial corridors in Greater Cairo and Alexandria.
+*NabdMasr (نبض مصر)* is an end-to-end, real-time cloud data engineering platform built on Microsoft Azure to ingest, process, store, and visualize live traffic congestion, public transit GPS telemetry, and weather impact across Egypt's busiest arterial corridors in Greater Cairo and Alexandria.
 
 Greater Cairo and Alexandria experience severe, dynamic urban congestion across key corridors such as the Ring Road, 6th of October Bridge, 26th of July Corridor, Corniche El Nil, Salah Salem Road, and Alexandria Corniche. While consumer navigation apps display current road colors, traffic authorities, transit operators, and urban planners lack an open, unified analytical pipeline that combines live corridor speeds, fleet GPS movement, real-time weather conditions, 7-day historical baselines, and automated anomaly alerting in a single operational command center.
 
