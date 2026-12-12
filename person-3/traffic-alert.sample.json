@@ -1,0 +1,9 @@
+{
+  "alert_time": "2026-12-04T15:20:00Z",
+  "corridor_id": "ring_road",
+  "city": "Cairo",
+  "alert_type": "high_congestion",
+  "congestion_index": 0.85,
+  "current_speed_kmh": 12.4,
+  "severity": "CRITICAL"
+}

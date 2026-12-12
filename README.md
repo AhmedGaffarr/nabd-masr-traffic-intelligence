@@ -46,3 +46,8 @@ streamlit run dashboard/app.py --server.port 8501
 ```
 
 Configure Azure SQL credentials in `.streamlit/secrets.toml` (git-ignored) for **Live SQL Mode**, or run directly in **Mock Mode** out of the box.
+
+
+## Person 3: warehouse, SQL views and alerts
+
+See [Person 3 implementation](person-3/README.md) for staging and the three-star DWH, transactional loaders, five analytics views, the Discord Azure Function, local SQL tests and deployment instructions. Current verification and remaining batch integration work are documented there.

@@ -1,0 +1,10 @@
+{
+  "type": "TabularTranslator",
+  "mappings": [
+    {"source": {"name": "SequenceNumber"}, "sink": {"name": "sequence_number"}},
+    {"source": {"name": "Body"}, "sink": {"name": "body"}},
+    {"source": {"name": "batch_id"}, "sink": {"name": "batch_id"}},
+    {"source": {"name": "namespace_name"}, "sink": {"name": "namespace_name"}},
+    {"source": {"name": "partition_id"}, "sink": {"name": "partition_id"}}
+  ]
+}
