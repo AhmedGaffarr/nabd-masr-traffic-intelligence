@@ -12,6 +12,7 @@
 | **Team Members** | Ahmed Mohammed (Ingestion), Ahmed Hassan (Stream Analytics), Omar Ebied (Azure SQL & Modeling), Ahmed Daoud (Spatial Dashboard & Presentation) |
 | **GitHub Repository** | `https://github.com/ahmeddaoud07/nabd-masr-data-platform` |
 | **Submission Date** | December 2026 |
+| **Documentation** | **[Download Project Documentation (PDF)](Project_Documentation.pdf)** |
 
 ---
 
@@ -21,7 +22,8 @@
 2. [Literature Review](#2-literature-review)
 3. [Requirements Gathering](#3-requirements-gathering)
 4. [High-Level Architecture & Tech Stack](#4-high-level-architecture--tech-stack)
-5. [Quick Start (Local Dashboard)](#5-quick-start-local-dashboard)
+5. [Repository Structure](#5-repository-structure)
+6. [Quick Start (Local Dashboard)](#6-quick-start-local-dashboard)
 
 ---
 
@@ -226,7 +228,45 @@ flowchart LR
 
 ---
 
-## 5. Quick Start (Local Dashboard)
+## 5. Repository Structure
+
+```text
+nabd-masr-data-platform/
+├── Project_Documentation.pdf          # DEPI Phase 5 Graduation Project Documentation
+├── README.md                          # Project overview, architecture & setup guide
+├── .env.example                       # Environment variable template (safe, no secrets)
+├── .gitignore                         # Ignores .streamlit/secrets.toml, .env, caches
+├── producers/                         # Person 1: Azure Container Instances (ACI) producers
+│   ├── Dockerfile
+│   ├── requirements.txt
+│   ├── tomtom_producer.py             # Real-time TomTom Traffic Flow API producer
+│   ├── gps_simulator.py               # 18-bus transit GPS telemetry simulator
+│   ├── weather_producer.py            # OpenWeatherMap producer (Cairo & Alexandria)
+│   ├── data_quality.py                # Schema & payload validation helpers
+│   └── health_monitor.py              # Producer heartbeat & diagnostics
+├── dashboard/                         # Person 4: Live Spatial Command Dashboard
+│   ├── app.py                         # Streamlit entrypoint
+│   ├── live_api.py                    # Zero-flash local HTTP API (:8509)
+│   ├── config.py                      # Locked corridor metadata & settings loader
+│   ├── data_layer.py                  # Azure SQL (pymssql) + Mock fallback data layer
+│   ├── mock_data.py                   # Deterministic simulation generator
+│   ├── corridor_routes.json           # Road-snapped OSRM polylines for 6 corridors
+│   ├── requirements.txt
+│   ├── components/
+│   │   ├── spatial_app.py             # Payload builder & 12h Cairo time formatter
+│   │   └── spatial_frontend/
+│   │       └── index.html             # MapLibre GL JS 3D map, Chart.js & Liquid Glass UI
+│   ├── scripts/
+│   │   └── fetch_real_routes.py       # OSRM road-snapping utility
+│   └── tests/
+│       └── test_dashboard.py          # Automated pytest suite (8/8 passing)
+└── presentation/
+    └── PRESENTATION_DECK.md           # Defense slides & live demo script
+```
+
+---
+
+## 6. Quick Start (Local Dashboard)
 
 ### Prerequisites
 - Python 3.11+
