@@ -1,6 +1,6 @@
-# Cloud Database & Data Modeling
+# SQL & Alerts
 
-Implementation owned by **Omar Ebied**, whose documented project role is **Cloud Database & Data Modeling**. Scope: Azure SQL staging and three independent star schemas, transactional loading with source-identity deduplication, five dashboard views, and a Python Azure Function for Discord traffic alerts.
+**Owner: Omar Ebied.** SQL database modeling, historical analytics and real-time Discord alerts for NabdMasr. Scope: Azure SQL staging and three independent star schemas, transactional loading with source-identity deduplication, five dashboard views, and a Python Azure Function for Discord traffic alerts.
 
 ## Layout
 

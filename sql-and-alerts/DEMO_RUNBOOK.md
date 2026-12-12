@@ -1,4 +1,4 @@
-# Cloud Database & Data Modeling: controlled jam presentation
+# SQL & Alerts: controlled jam presentation
 
 Do not run these steps as part of installation or an automated test. They describe a deliberately coordinated presentation run. Installation does not start ASA, send an event, post to Discord, or register an exclusion.
 

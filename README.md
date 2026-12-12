@@ -34,7 +34,7 @@ flowchart LR
 | **Ahmed Daoud** *(Team Leader)* | Live Spatial Command Dashboard & Demo Lead |
 | **Ahmed Mohammed** | Data Ingestion & Containerized Producers (`producers/`) |
 | **Ahmed Hassan** | Azure Event Hubs & Stream Analytics |
-| **Omar Ebied** | Cloud Database & Data Modeling |
+| **Omar Ebied** | SQL & Alerts |
 
 ---
 
@@ -48,6 +48,6 @@ streamlit run dashboard/app.py --server.port 8501
 Configure Azure SQL credentials in `.streamlit/secrets.toml` (git-ignored) for **Live SQL Mode**, or run directly in **Mock Mode** out of the box.
 
 
-## Cloud Database & Data Modeling
+## SQL & Alerts
 
-See [Cloud Database & Data Modeling implementation](cloud-database-data-modeling/README.md) for staging and the three-star DWH, transactional loaders, five analytics views, the Discord Azure Function, local SQL tests and deployment instructions. Current verification and remaining batch integration work are documented there.
+See [SQL & Alerts implementation](sql-and-alerts/README.md) for staging and the three-star DWH, transactional loaders, five analytics views, the Discord Azure Function, local SQL tests and deployment instructions. Current verification and remaining batch integration work are documented there.
