@@ -85,11 +85,10 @@ The project implements a production-grade Lambda/Streaming pipeline on Microsoft
 
 | Identified Risk | Impact | Mitigation Strategy |
 | :--- | :--- | :--- |
-| **Azure for Students credit exhaustion or paused ASA job** | High | Built a live **Mock / Live SQL** switcher and automatic fallback so the dashboard remains 100% functional if Stream Analytics is paused. |
-| **Azure SQL Firewall blocking dynamic client IPs (`Error 40615`)** | Moderate | Documented firewall whitelisting steps, added real-time `SELECT 1` health diagnostics in the UI, and cleared stale errors automatically once connectivity resumes. |
-| **API rate limits (TomTom / OpenWeatherMap)** | Moderate | Controlled producer polling intervals and cached SQL API responses (`8s` TTL in `live_api.py`) to prevent redundant load. |
-| **Inaccurate straight-line corridor rendering or off-road GPS drift** | Moderate | Pre-fetched exact road-snapped OSRM polylines (`corridor_routes.json`) with `continue_straight=true` and added real-time GPS map-matching (`snapToCorridor`) so corridors and live vehicles follow real roadways. |
-| **UI flicker during live 10-second updates** | Low | Replaced full Streamlit reruns with a lightweight background HTTP API (`127.0.0.1:8509`) and in-place Chart.js `update("none")` refreshes. |
+| **Cloud resource pauses or student credit limits** | High | Provide a built-in simulation fallback mode so the dashboard remains operational during offline demos. |
+| **External API rate limits (TomTom / OpenWeatherMap)** | Moderate | Schedule producer polling at fixed intervals and cache dashboard API responses locally. |
+| **Database firewall blocking dynamic client IPs** | Moderate | Include a live SQL health check in the UI and document IP whitelisting rules for team members. |
+| **Late-arriving or missing telemetry windows** | Low | Use Stream Analytics watermarking and handle empty query windows gracefully in the visualization layer. |
 
 ### 1.7 Project Success Criteria
 
@@ -118,21 +117,17 @@ While global mapping platforms provide consumer turn-by-turn routing, they opera
    - *Overview:* Commercial traffic analytics portal providing speed profiles and origin-destination studies.
    - *Advantages:* High-precision probe data and corridor benchmarking.
    - *Limitations:* Expensive enterprise licensing; not tailored for open-source Azure streaming pipelines or custom public transit overlays.
-3. **Bey2ollak (Local Egyptian Crowdsourced Traffic)**
-   - *Overview:* Community-driven Egyptian traffic reporting app.
-   - *Advantages:* Localized to Cairo and Alexandria corridors.
-   - *Limitations:* Relies on manual user reports rather than continuous automated telemetry, lacks weather correlation and 3D spatial analytics.
 
 ### 2.3 Comparative Analysis
 
-| Feature | Google Maps / Waze | TomTom Move | Bey2ollak | Egypt Traffic Intelligence (Ours) |
-| :--- | :--- | :--- | :--- | :--- |
-| **Live Corridor Speeds** | Yes | Yes | Manual Reports | **Automated Real-Time (TomTom + ASA)** |
-| **Transit Fleet GPS Overlay** | Partial | No | No | **Live 18-Bus Telemetry Stream** |
-| **7-Day × 24-Hour Baselines** | Hidden | Paid | No | **Open SQL Views & Interactive Matrix** |
-| **Weather Impact Analytics** | No | No | No | **Live Clear vs. Rain/Wind Correlation** |
-| **Automated Alert Pipeline** | Consumer Only | Enterprise | No | **Custom ASA Threshold Alerts** |
-| **Open Cloud Architecture** | Closed | Closed | Closed | **100% Reproducible Azure Pipeline** |
+| Feature | Google Maps / Waze | TomTom Move | NabdMasr (Ours) |
+| :--- | :--- | :--- | :--- |
+| **Live Corridor Speeds** | Yes | Yes | **Automated Real-Time (TomTom + ASA)** |
+| **Transit Fleet GPS Overlay** | Partial | No | **Live 18-Bus Telemetry Stream** |
+| **7-Day × 24-Hour Baselines** | Hidden | Paid | **Open SQL Views & Interactive Matrix** |
+| **Weather Impact Analytics** | No | No | **Live Clear vs. Rain/Wind Correlation** |
+| **Automated Alert Pipeline** | Consumer Only | Enterprise | **Custom ASA Threshold Alerts** |
+| **Open Cloud Architecture** | Closed | Closed | **100% Reproducible Azure Pipeline** |
 
 ### 2.4 Differentiation & Project Value
 
