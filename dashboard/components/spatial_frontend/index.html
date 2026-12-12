@@ -1,0 +1,2855 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Egypt Traffic & Transit</title>
+<link href="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.css" rel="stylesheet" />
+<script src="https://unpkg.com/maplibre-gl@5.1.0/dist/maplibre-gl.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --glass-bg: rgba(255, 255, 255, 0.84);
+    --glass-sheet: rgba(255, 255, 255, 0.92);
+    --glass-card: rgba(255, 255, 255, 0.78);
+    --glass-border: rgba(255, 255, 255, 0.72);
+    --hairline: rgba(0, 0, 0, 0.08);
+    --ink-primary: #1D1D1F;
+    --ink-secondary: #6E6E73;
+    --accent: #0071E3;
+    --shadow-float: 0 12px 36px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.06);
+    --shadow-sheet: 0 24px 64px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.06);
+    --pill-active-bg: #FFFFFF;
+    --pill-active-ink: #1D1D1F;
+    --ease-apple: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  body.dark-glass {
+    --glass-bg: rgba(20, 24, 32, 0.82);
+    --glass-sheet: rgba(18, 22, 29, 0.92);
+    --glass-card: rgba(30, 35, 45, 0.78);
+    --glass-border: rgba(255, 255, 255, 0.14);
+    --hairline: rgba(255, 255, 255, 0.10);
+    --ink-primary: #F5F5F7;
+    --ink-secondary: #A1A1AA;
+    --accent: #0A84FF;
+    --shadow-float: 0 14px 40px rgba(0, 0, 0, 0.48);
+    --shadow-sheet: 0 24px 68px rgba(0, 0, 0, 0.62);
+    --pill-active-bg: rgba(255, 255, 255, 0.14);
+    --pill-active-ink: #FFFFFF;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", sans-serif;
+    color: var(--ink-primary);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    background: #04070D;
+  }
+
+  #map {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 0;
+    background: radial-gradient(circle at 55% 58%, #0F2B3F 0%, #07121E 52%, #03060B 100%);
+  }
+
+  /* ==================== KINETIC TRAFFIC-JAM PRELOADER ==================== */
+  .preloader {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: #0062E3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color: #FFFFFF;
+    transition: transform 820ms cubic-bezier(0.76, 0, 0.24, 1), border-radius 820ms cubic-bezier(0.76, 0, 0.24, 1);
+    will-change: transform, border-radius;
+  }
+
+  .preloader.sweep-out {
+    transform: translateY(-104%);
+    border-bottom-left-radius: 48px;
+    border-bottom-right-radius: 48px;
+  }
+
+  .preloader.hidden {
+    display: none;
+  }
+
+  .preloader { background: radial-gradient(ellipse at 50% 42%, #2C8BFF 0%, #0A63EA 38%, #0046B8 78%, #003594 100%); overflow: hidden; }
+  .preloader::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,20,80,0.35) 100%); }
+  .pre-stage { position: relative; z-index: 2; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 26px; }
+  .pre-signal { display: inline-flex; align-items: center; gap: 10px; padding: 8px 18px; border-radius: 999px; background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.28); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); font-size: 11.5px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; min-width: 196px; justify-content: center; box-shadow: 0 8px 24px rgba(0,25,90,0.25), inset 0 1px 0 rgba(255,255,255,0.3); }
+  .sig-dot { width: 8px; height: 8px; border-radius: 50%; background: #FF453A; box-shadow: 0 0 10px #FF453A; animation: signalClear 4.4s forwards; }
+  @keyframes signalClear {
+    0%, 24% { background: #FF453A; box-shadow: 0 0 10px #FF453A; }
+    28%, 42% { background: #FFB020; box-shadow: 0 0 10px #FFB020; }
+    47%, 100% { background: #30D158; box-shadow: 0 0 12px #30D158; }
+  }
+  .sig-txt { position: relative; display: inline-grid; justify-items: center; text-align: center; }
+  .sig-txt span { grid-area: 1 / 1; opacity: 0; }
+  .sig-txt .s1 { animation: sigA 4.4s forwards; }
+  .sig-txt .s2 { animation: sigB 4.4s forwards; }
+  .sig-txt .s3 { animation: sigC 4.4s forwards; }
+  @keyframes sigA { 0%, 24% { opacity: 1; } 28%, 100% { opacity: 0; } }
+  @keyframes sigB { 0%, 25% { opacity: 0; } 29%, 43% { opacity: 1; } 47%, 100% { opacity: 0; } }
+  @keyframes sigC { 0%, 44% { opacity: 0; } 49%, 100% { opacity: 1; } }
+
+  .lane-scene { position: relative; width: 100vw; height: 270px; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12%, #000 88%, transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 12%, #000 88%, transparent 100%); }
+  .skyline { position: absolute; left: 0; right: 0; bottom: 150px; background-repeat: repeat-x; background-position: 0 100%; }
+  .skyline.far { height: 92px; opacity: 0.55; background-size: 520px 92px; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='92'><g fill='white' fill-opacity='0.16'><rect x='0' y='46' width='34' height='46' rx='2'/><rect x='40' y='24' width='26' height='68' rx='2'/><rect x='72' y='52' width='40' height='40' rx='2'/><rect x='118' y='12' width='22' height='80' rx='2'/><rect x='146' y='38' width='36' height='54' rx='2'/><rect x='190' y='58' width='30' height='34' rx='2'/><rect x='226' y='20' width='28' height='72' rx='2'/><rect x='260' y='44' width='44' height='48' rx='2'/><rect x='312' y='30' width='24' height='62' rx='2'/><rect x='342' y='56' width='38' height='36' rx='2'/><rect x='386' y='8' width='20' height='84' rx='2'/><rect x='412' y='40' width='32' height='52' rx='2'/><rect x='450' y='60' width='28' height='32' rx='2'/><rect x='484' y='28' width='30' height='64' rx='2'/></g></svg>"); animation: skyFar 4.4s cubic-bezier(0.5, 0, 0.75, 1) forwards; }
+  .skyline.near { height: 70px; opacity: 0.8; background-size: 380px 70px; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='380' height='70'><g fill='white' fill-opacity='0.14'><rect x='0' y='34' width='46' height='36' rx='3'/><rect x='54' y='14' width='30' height='56' rx='3'/><rect x='92' y='40' width='52' height='30' rx='3'/><rect x='152' y='22' width='34' height='48' rx='3'/><rect x='194' y='44' width='40' height='26' rx='3'/><rect x='242' y='6' width='26' height='64' rx='3'/><rect x='276' y='30' width='48' height='40' rx='3'/><rect x='332' y='46' width='36' height='24' rx='3'/></g></svg>"); animation: skyNear 4.4s cubic-bezier(0.5, 0, 0.75, 1) forwards; }
+  @keyframes skyFar { 0%, 22% { background-position: 0 100%; } 100% { background-position: -1500px 100%; } }
+  @keyframes skyNear { 0%, 22% { background-position: 0 100%; } 100% { background-position: -3400px 100%; } }
+
+  .road { position: absolute; left: 0; right: 0; bottom: 0; height: 150px; background: linear-gradient(180deg, rgba(0,22,80,0.5) 0%, rgba(0,18,64,0.82) 100%), radial-gradient(ellipse at 50% 0, rgba(255,255,255,0.12), transparent 70%); border-top: 1px solid rgba(255,255,255,0.22); }
+  .road::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 3px; transform: translateY(-50%); background: repeating-linear-gradient(90deg, rgba(255,255,255,0.55) 0 26px, transparent 26px 62px); background-size: 62px 3px; animation: roadFlow 4.4s cubic-bezier(0.5, 0, 0.75, 1) forwards; }
+  .road::after { content: ""; position: absolute; left: 0; right: 0; bottom: 8px; height: 2px; background: rgba(255,255,255,0.22); }
+  @keyframes roadFlow { 0%, 22% { background-position: 0 0; } 100% { background-position: -3600px 0; } }
+
+  .pcar { position: absolute; width: 118px; height: 50px; left: calc(50% + var(--x, 0px)); top: var(--y, 70px); will-change: transform; }
+  .pcar svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .pcar .shadow { fill: rgba(0,12,50,0.45); }
+  .pcar .body { fill: url(#pcBodyJam); }
+  .pcar .roofline { fill: rgba(255,255,255,0.35); }
+  .pcar .glass { fill: url(#pcGlass); }
+  .pcar .tire { fill: #07163A; }
+  .pcar .rim { fill: #DCE6F7; }
+  .pcar .spoke { stroke: #6F86B3; stroke-width: 1.1; fill: none; stroke-linecap: round; }
+  .pcar .spin { transform-box: fill-box; transform-origin: center; animation: wheelSpin 0.36s linear var(--wd, 2.3s) infinite; }
+  @keyframes wheelSpin { to { transform: rotate(360deg); } }
+  .pcar .tail { fill: #FF3B30; animation: brakePulse 0.9s ease-in-out infinite alternate; filter: drop-shadow(0 0 5px #FF3B30); }
+  .pcar .head { fill: #FFF6D6; opacity: 0.35; }
+  .pcar .beam { fill: url(#pcBeam); opacity: 0; }
+  @keyframes brakePulse { from { opacity: 0.6; } to { opacity: 1; } }
+
+  .pcar.jam { --y: 205px; animation: jamRoll 4.4s cubic-bezier(0.6, 0, 0.9, 0.5) var(--jd, 0s) forwards, jamBob 1.1s ease-in-out infinite alternate; }
+  .pcar.j4 { --x: 248px; --jd: 0s; --wd: 2.2s; } .pcar.j3 { --x: 124px; --jd: 0.14s; --wd: 2.34s; } .pcar.j2 { --x: 0px; --jd: 0.28s; --wd: 2.48s; } .pcar.j1 { --x: -124px; --jd: 0.42s; --wd: 2.62s; }
+  .pcar.j2 .body { fill: url(#pcBodyJam2); } .pcar.j4 .body { fill: url(#pcBodyJam2); }
+  @keyframes jamBob { from { margin-top: 0; } to { margin-top: 1px; } }
+  @keyframes jamRoll {
+    0% { transform: translateX(0); opacity: 1; }
+    10% { transform: translateX(8px); }
+    24% { transform: translateX(8px); }
+    52% { transform: translateX(26px); opacity: 1; }
+    100% { transform: translateX(1500px); opacity: 1; }
+  }
+  .pcar.jam .tail { animation: brakePulse 0.9s ease-in-out infinite alternate, tailOff 4.4s forwards; }
+  @keyframes tailOff { 0%, 52% { opacity: 1; } 60%, 100% { opacity: 0.12; } }
+
+  .pcar.hero { --x: -248px; --y: 205px; --wd: 1.05s; z-index: 4; animation: heroRun 4.4s forwards; filter: drop-shadow(0 12px 18px rgba(0,16,70,0.45)); }
+  .pcar.hero .body { fill: url(#pcBodyHero); }
+  .pcar.hero::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -6px; height: 10px; border-radius: 50%; background: radial-gradient(ellipse, rgba(48,209,88,0.85), transparent 70%); opacity: 0; filter: blur(3px); animation: glowOn 4.4s forwards; }
+  @keyframes glowOn { 0%, 40% { opacity: 0; } 52%, 85% { opacity: 1; } 100% { opacity: 0.6; } }
+  .pcar.hero .tail { animation: heroTail 4.4s forwards; }
+  .pcar.hero .head { animation: headOn 4.4s forwards; }
+  .pcar.hero .beam { animation: beamOn 4.4s forwards; }
+  @keyframes heroTail { 0%, 24% { opacity: 1; } 28%, 100% { opacity: 0.2; } }
+  @keyframes headOn { 0%, 22% { opacity: 0.35; } 30%, 100% { opacity: 1; } }
+  @keyframes beamOn { 0%, 22% { opacity: 0; } 34%, 100% { opacity: 0.85; } }
+  @keyframes heroRun {
+    0%   { transform: translate(0, 0) rotate(0deg); animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1); }
+    10%  { transform: translate(8px, 0) rotate(0deg); animation-timing-function: linear; }
+    24%  { transform: translate(8px, 0) rotate(0deg); animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1); }
+    33%  { transform: translate(78px, -40px) rotate(-5deg); animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1); }
+    43%  { transform: translate(190px, -72px) rotate(0deg); animation-timing-function: cubic-bezier(0.55, 0, 0.9, 0.45); }
+    100% { transform: translate(1800px, -72px) rotate(0deg); }
+  }
+  .speed-lines { position: absolute; left: 0; right: 0; bottom: 92px; height: 70px; opacity: 0; pointer-events: none; animation: slFade 4.4s forwards; }
+  .speed-lines i { position: absolute; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.85)); animation: slMove 0.45s linear infinite; }
+  .speed-lines i:nth-child(1) { top: 6px; width: 160px; } .speed-lines i:nth-child(2) { top: 26px; width: 220px; animation-delay: -0.15s; } .speed-lines i:nth-child(3) { top: 46px; width: 120px; animation-delay: -0.3s; } .speed-lines i:nth-child(4) { top: 62px; width: 190px; animation-delay: -0.22s; }
+  @keyframes slFade { 0%, 40% { opacity: 0; } 50%, 76% { opacity: 1; } 92%, 100% { opacity: 0; } }
+  @keyframes slMove { from { transform: translateX(-260px); } to { transform: translateX(110vw); } }
+
+  .pre-progress { width: min(360px, 78vw); display: flex; flex-direction: column; gap: 9px; }
+  .pre-bar { height: 3px; border-radius: 999px; background: rgba(255,255,255,0.2); overflow: hidden; }
+  .pre-bar > b { display: block; height: 100%; width: 0; border-radius: 999px; background: #FFFFFF; box-shadow: 0 0 14px rgba(255,255,255,0.8); animation: barFill 4.1s cubic-bezier(0.65, 0, 0.35, 1) 0.1s forwards; }
+  @keyframes barFill { 0% { width: 0; } 30% { width: 20%; } 55% { width: 55%; } 100% { width: 100%; } }
+  .pre-meta { display: flex; justify-content: space-between; font-size: 11.5px; font-weight: 500; opacity: 0.85; font-variant-numeric: tabular-nums; letter-spacing: 0.03em; }
+
+  .pre-brand { font-size: 30px; font-weight: 650; letter-spacing: -0.035em; text-align: center; opacity: 0; transform: translateY(10px); animation: brandIn 900ms cubic-bezier(0.22, 1, 0.36, 1) 0.2s forwards; }
+  .pre-sub { font-size: 13.5px; opacity: 0; text-align: center; margin-top: -16px; letter-spacing: 0.01em; animation: subIn 900ms ease 0.55s forwards; }
+  @keyframes brandIn { to { opacity: 1; transform: none; } }
+  @keyframes subIn { to { opacity: 0.8; } }
+  @media (prefers-reduced-motion: reduce) { .pcar, .skyline, .road::before, .speed-lines i, .pcar .spin { animation: none !important; } .pcar.hero { transform: translate(190px,-72px); } }
+  .pre-skip {
+    position: fixed;
+    bottom: 24px;
+    right: 28px;
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    background: rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  /* ==================== 3D GLOBE WORLD VIEW OVERLAY ==================== */
+  .world-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    pointer-events: none;
+    transition: opacity 420ms var(--ease-apple);
+  }
+
+  .world-overlay.hidden {
+    opacity: 0;
+    pointer-events: none !important;
+  }
+
+  .world-header {
+    position: fixed;
+    top: 28px;
+    left: 34px;
+    max-width: 440px;
+    pointer-events: auto;
+    color: #F5F5F7;
+  }
+
+  .world-kicker {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.68);
+    margin-bottom: 8px;
+  }
+
+  .world-h1 {
+    font-size: 40px;
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.06;
+    margin-bottom: 10px;
+  }
+
+  .world-desc {
+    font-size: 14px;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.78);
+  }
+
+  .world-hub-card {
+    position: fixed;
+    right: 34px;
+    top: 28px;
+    width: 332px;
+    padding: 18px 20px;
+    border-radius: 18px;
+    background: rgba(14, 22, 32, 0.78);
+    backdrop-filter: blur(26px) saturate(160%);
+    -webkit-backdrop-filter: blur(26px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+    color: #F5F5F7;
+    pointer-events: auto;
+  }
+
+  .hub-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #34D399;
+    margin-bottom: 6px;
+  }
+
+  .hub-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #34D399;
+    box-shadow: 0 0 10px #34D399;
+  }
+
+  .hub-title { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+  .hub-desc { font-size: 12.5px; color: #A1A1AA; margin: 6px 0 14px; line-height: 1.45; }
+
+  .hub-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding: 10px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.10);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    margin-bottom: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hub-k { font-size: 10.5px; color: #94A3B8; }
+  .hub-v { font-size: 14px; font-weight: 600; margin-top: 2px; }
+
+  .enter-btn {
+    width: 100%;
+    border: none;
+    background: #0A84FF;
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    padding: 10px 16px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: transform 160ms var(--ease-apple), background 160ms var(--ease-apple);
+  }
+
+  .enter-btn:hover { background: #0071E3; transform: translateY(-1px); }
+  .enter-btn:disabled { background: rgba(255, 255, 255, 0.14); color: #94A3B8; cursor: default; transform: none; }
+
+  .world-hubs-bar {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 999px;
+    background: rgba(14, 22, 32, 0.78);
+    backdrop-filter: blur(22px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    pointer-events: auto;
+  }
+
+  .hub-pill-btn {
+    border: none;
+    background: transparent;
+    color: #A1A1AA;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 6px 15px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 160ms var(--ease-apple);
+  }
+
+  .hub-pill-btn.active { background: #FFFFFF; color: #0F172A; font-weight: 600; }
+
+  /* ==================== LIVE COMMAND UI ==================== */
+  .command-ui {
+    transition: opacity 380ms var(--ease-apple);
+  }
+
+  .command-ui.hidden {
+    opacity: 0;
+    pointer-events: none !important;
+  }
+
+  .command-ui.hidden * {
+    pointer-events: none !important;
+  }
+
+  .glass {
+    background: var(--glass-bg);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow-float);
+    transition: background 240ms var(--ease-apple), border-color 240ms var(--ease-apple), color 240ms var(--ease-apple);
+  }
+
+  .top-pill {
+    position: fixed;
+    top: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 30;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 999px;
+  }
+
+  .seg-btn {
+    border: none;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 7px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 180ms var(--ease-apple);
+  }
+
+  .seg-btn:hover { color: var(--ink-primary); }
+  .seg-btn.active {
+    background: var(--pill-active-bg);
+    color: var(--pill-active-ink);
+    font-weight: 600;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.10);
+  }
+
+  .inspector {
+    position: fixed;
+    top: 16px;
+    left: 16px;
+    width: 344px;
+    max-height: calc(100vh - 32px);
+    z-index: 20;
+    border-radius: 18px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .insp-head {
+    padding: 15px 16px 12px;
+    border-bottom: 1px solid var(--hairline);
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: var(--accent);
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 4px 12px rgba(0, 113, 227, 0.28);
+  }
+
+  .insp-title { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+  .insp-sub { font-size: 12px; color: var(--ink-secondary); margin-top: 3px; font-variant-numeric: tabular-nums; }
+
+  .insp-metrics {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--hairline);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .metric-k { font-size: 11px; color: var(--ink-secondary); }
+  .metric-v { font-size: 14px; font-weight: 600; margin-top: 2px; }
+
+  .weather-strip {
+    padding: 9px 16px;
+    border-bottom: 1px solid var(--hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--ink-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .weather-chip { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-primary); font-weight: 500; }
+  .corridor-list { padding: 6px 8px; overflow-y: auto; flex: 1; }
+
+  .corridor-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 150ms var(--ease-apple);
+  }
+  .corridor-item:hover { background: var(--hairline); }
+  .corridor-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+  .c-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+  .c-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .c-sub { font-size: 11px; color: var(--ink-secondary); }
+  .c-speed { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+  .c-status { font-size: 11px; font-weight: 500; text-align: right; }
+
+  .insp-foot {
+    padding: 10px 14px;
+    border-top: 1px solid var(--hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .jam-btn {
+    border: 1px solid var(--hairline);
+    background: var(--glass-card);
+    color: var(--ink-primary);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 160ms var(--ease-apple);
+  }
+  .jam-btn:hover { border-color: var(--accent); }
+  .jam-btn.active { background: #DC2626; border-color: #DC2626; color: #FFFFFF; }
+  .source-tag { font-size: 11px; color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
+
+  .incident-pill {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    z-index: 20;
+    max-width: 310px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: transform 160ms var(--ease-apple);
+  }
+  .incident-pill:hover { transform: translateY(-1px); }
+  .inc-bar { width: 3px; height: 30px; border-radius: 3px; background: #EF4444; flex-shrink: 0; }
+  .inc-title { font-size: 12.5px; font-weight: 600; line-height: 1.25; }
+  .inc-meta { font-size: 11px; color: var(--ink-secondary); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+  .bottom-controls {
+    position: fixed;
+    bottom: 34px;
+    right: 54px;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
+
+  .ctrl-pill { display: inline-flex; align-items: center; gap: 3px; padding: 4px; border-radius: 12px; }
+  .ctrl-btn {
+    border: none;
+    background: transparent;
+    color: var(--ink-secondary);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 160ms var(--ease-apple);
+  }
+  .ctrl-btn:hover { color: var(--ink-primary); }
+  .ctrl-btn.active {
+    background: var(--pill-active-bg);
+    color: var(--pill-active-ink);
+    font-weight: 600;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  }
+
+  .legend-pill {
+    position: fixed;
+    bottom: 34px;
+    left: 376px;
+    z-index: 15;
+    padding: 6px 12px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+  .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+  .leg-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  @media (max-width: 1150px) { .legend-pill { display: none; } }
+
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    background: rgba(0, 0, 0, 0.14);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 72px 28px 28px;
+  }
+  .sheet-backdrop.open { display: flex; }
+
+  .sheet {
+    width: 100%;
+    max-width: 1220px;
+    max-height: calc(100vh - 102px);
+    background: var(--glass-sheet);
+    backdrop-filter: blur(36px) saturate(180%);
+    -webkit-backdrop-filter: blur(36px) saturate(180%);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow-sheet);
+    border-radius: 22px;
+    padding: 24px 28px;
+    overflow-y: auto;
+  }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+  .sheet-title { font-size: 20px; font-weight: 600; letter-spacing: -0.025em; }
+  .sheet-sub { font-size: 13px; color: var(--ink-secondary); margin-top: 2px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  @media (max-width: 960px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .chart-card { background: var(--glass-card); border: 1px solid var(--hairline); border-radius: 16px; padding: 16px 18px; }
+  .card-title { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+  .card-sub { font-size: 12px; color: var(--ink-secondary); margin-bottom: 12px; }
+  .chart-box { position: relative; height: 270px; width: 100%; }
+
+  .matrix-wrap { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+  .matrix-row { display: grid; grid-template-columns: 34px repeat(24, minmax(0, 1fr)); gap: 3px; align-items: center; }
+  .matrix-day { font-size: 11px; font-weight: 500; color: var(--ink-secondary); }
+  .matrix-cell { height: 18px; border-radius: 4px; transition: transform 120ms var(--ease-apple); }
+  .matrix-cell:hover { transform: scale(1.18); }
+  .matrix-hours { display: grid; grid-template-columns: 34px repeat(24, minmax(0, 1fr)); gap: 3px; margin-top: 4px; font-size: 10px; color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
+
+  .alert-split { display: grid; grid-template-columns: 1fr 1.45fr; gap: 18px; }
+  @media (max-width: 960px) { .alert-split { grid-template-columns: 1fr; } }
+
+  .feed-card {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 14px; border-radius: 12px; background: var(--glass-card);
+    border: 1px solid var(--hairline); border-left: 3.5px solid #EF4444; margin-bottom: 8px; cursor: pointer;
+  }
+  .feed-card.gridlock { border-left-color: #991B1B; }
+  .sev-pill { font-size: 10.5px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: rgba(239, 68, 68, 0.14); color: #DC2626; white-space: nowrap; }
+  body.dark-glass .sev-pill { color: #FCA5A5; }
+
+  .archive-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .archive-table th { text-align: left; font-size: 11px; font-weight: 600; color: var(--ink-secondary); padding: 8px 10px; border-bottom: 1px solid var(--hairline); }
+  .archive-table td { padding: 9px 10px; border-bottom: 1px solid var(--hairline); }
+
+  .select-pill { font-family: inherit; font-size: 12.5px; font-weight: 500; color: var(--ink-primary); background: var(--glass-card); border: 1px solid var(--hairline); border-radius: 10px; padding: 7px 12px; outline: none; cursor: pointer; }
+
+  .maplibregl-popup-content {
+    background: var(--glass-sheet) !important; backdrop-filter: blur(22px) saturate(180%);
+    color: var(--ink-primary) !important; border: 1px solid var(--glass-border) !important;
+    border-radius: 14px !important; padding: 11px 14px !important; box-shadow: var(--shadow-float) !important;
+    font-family: inherit; font-size: 12px; line-height: 1.45; min-width: 210px;
+  }
+  .maplibregl-popup-tip { display: none !important; }
+  .pop-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+  .pop-sub { font-size: 11px; color: var(--ink-secondary); margin-bottom: 7px; }
+  .pop-row { display: flex; justify-content: space-between; gap: 14px; font-variant-numeric: tabular-nums; }
+  .pop-k { color: var(--ink-secondary); }
+  .pop-v { font-weight: 600; }
+
+  .maplibregl-ctrl-bottom-right { bottom: 34px !important; right: 14px !important; }
+  .maplibregl-ctrl-group { background: var(--glass-bg) !important; backdrop-filter: blur(20px); border: 1px solid var(--glass-border) !important; border-radius: 10px !important; box-shadow: var(--shadow-float) !important; }
+  body.dark-glass .maplibregl-ctrl-group button { filter: invert(0.9); }
+  .maplibregl-ctrl-attrib { position: fixed !important; bottom: 4px !important; right: 14px !important; background: transparent !important; font-size: 10px !important; opacity: 0.72; }
+  body.world-active .maplibregl-ctrl-attrib, body.world-active .maplibregl-ctrl-attrib a,
+  body.dark-glass .maplibregl-ctrl-attrib, body.dark-glass .maplibregl-ctrl-attrib a { color: rgba(255, 255, 255, 0.70) !important; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sig-dot, .hero-car, .hero-trail { animation: none !important; }
+  }
+
+  /* ==================== V3: REPLAY / EXPLAIN / TOUR / PRESENT / HEALTH ==================== */
+  .legend-pill { bottom: 86px; }
+  .bottom-controls .ctrl-pill .ctrl-btn svg { width: 12px; height: 12px; vertical-align: -1.5px; margin-right: 5px; }
+  .h-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #98989D; margin-right: 6px; vertical-align: 0; transition: background 240ms var(--ease-apple), box-shadow 240ms var(--ease-apple); }
+  .h-dot.ok { background: #30D158; box-shadow: 0 0 8px rgba(48,209,88,0.7); }
+  .h-dot.warn { background: #FFB020; box-shadow: 0 0 8px rgba(255,176,32,0.7); }
+  .h-dot.bad { background: #FF453A; box-shadow: 0 0 8px rgba(255,69,58,0.7); }
+  .h-dot.busy { background: #0A84FF; animation: hBusy 0.9s ease-in-out infinite alternate; }
+  @keyframes hBusy { from { opacity: 0.35; } to { opacity: 1; } }
+
+  .replay-dock { position: fixed; bottom: 34px; left: 50%; transform: translateX(-50%); z-index: 20; display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 8px; border-radius: 999px; width: min(470px, calc(100vw - 32px)); }
+  .rp-play { width: 34px; height: 34px; border-radius: 50%; border: none; background: var(--accent); color: #fff; cursor: pointer; display: grid; place-items: center; flex-shrink: 0; transition: transform 160ms var(--ease-apple), background 160ms; }
+  .rp-play:hover { transform: scale(1.06); }
+  .rp-play svg { width: 14px; height: 14px; }
+  .rp-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+  .rp-top { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
+  .rp-top b { color: var(--ink-primary); font-weight: 600; font-size: 12px; }
+  .rp-range { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 999px; background: linear-gradient(90deg, var(--accent) var(--fill, 100%), rgba(120,120,128,0.25) var(--fill, 100%)); outline: none; cursor: pointer; }
+  .rp-range::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 1px solid rgba(0,0,0,0.12); box-shadow: 0 2px 6px rgba(0,0,0,0.25); }
+  .rp-range::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #fff; border: 1px solid rgba(0,0,0,0.12); box-shadow: 0 2px 6px rgba(0,0,0,0.25); }
+  .rp-live { border: none; background: rgba(120,120,128,0.16); color: var(--ink-secondary); font-family: inherit; font-size: 11.5px; font-weight: 600; padding: 6px 12px; border-radius: 999px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .rp-live.on { background: rgba(48,209,88,0.16); color: #1F9D45; }
+  body.dark-glass .rp-live.on { color: #4ADE80; }
+  .rp-live i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .rp-live.on i { animation: hBusy 1.1s ease-in-out infinite alternate; }
+  .replay-badge { position: fixed; top: 64px; left: 50%; transform: translateX(-50%) translateY(-8px); z-index: 21; padding: 6px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; background: rgba(255,159,10,0.92); color: #1D1D1F; opacity: 0; pointer-events: none; transition: opacity 260ms var(--ease-apple), transform 260ms var(--ease-apple); font-variant-numeric: tabular-nums; }
+  body.replaying .replay-badge { opacity: 1; transform: translateX(-50%); }
+
+  .explain-card { position: fixed; top: 84px; right: 16px; width: 332px; max-height: calc(100vh - 220px); overflow-y: auto; z-index: 22; border-radius: 18px; padding: 16px 18px 14px; opacity: 0; transform: translateY(-8px) scale(0.98); pointer-events: none; transition: opacity 280ms var(--ease-apple), transform 280ms var(--ease-apple); }
+  .explain-card.open { opacity: 1; transform: none; pointer-events: auto; }
+  .ex-head { display: flex; align-items: flex-start; gap: 10px; }
+  .ex-head .c-dot { margin-top: 5px; width: 11px; height: 11px; }
+  .ex-title { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; }
+  .ex-sub { font-size: 11.5px; color: var(--ink-secondary); margin-top: 2px; }
+  .ex-x { margin-left: auto; border: none; background: rgba(120,120,128,0.16); color: var(--ink-secondary); width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-size: 14px; line-height: 1; }
+  .ex-big { display: flex; align-items: baseline; gap: 6px; margin: 12px 0 8px; }
+  .ex-big b { font-size: 30px; font-weight: 650; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .ex-big span.u { font-size: 13px; color: var(--ink-secondary); }
+  .ex-chip { margin-left: auto; font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: rgba(120,120,128,0.14); }
+  .ex-meter { height: 5px; border-radius: 999px; background: rgba(120,120,128,0.2); overflow: hidden; }
+  .ex-meter i { display: block; height: 100%; border-radius: 999px; transition: width 600ms var(--ease-apple); }
+  .ex-meter-cap { font-size: 11px; color: var(--ink-secondary); margin: 6px 0 10px; }
+  .ex-why { font-size: 13px; line-height: 1.5; margin: 0 0 12px; }
+  .ex-factors { display: flex; flex-direction: column; gap: 9px; }
+  .ex-f { display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: center; }
+  .ex-f-k { font-size: 12px; font-weight: 600; }
+  .ex-f-k.off { color: var(--ink-secondary); font-weight: 500; }
+  .ex-f-bar { height: 4px; border-radius: 999px; background: rgba(120,120,128,0.2); overflow: hidden; margin-bottom: 4px; }
+  .ex-f-bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+  .ex-f-d { font-size: 11px; color: var(--ink-secondary); line-height: 1.35; }
+  .ex-foot { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--hairline); font-size: 10.5px; color: var(--ink-secondary); }
+
+  .health-pop { position: fixed; right: 54px; bottom: 150px; width: 310px; z-index: 31; border-radius: 18px; padding: 14px 16px; opacity: 0; transform: translateY(8px) scale(0.98); transform-origin: bottom right; pointer-events: none; transition: opacity 240ms var(--ease-apple), transform 240ms var(--ease-apple); }
+  .health-pop.open { opacity: 1; transform: none; pointer-events: auto; }
+  .hp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .hp-title { font-size: 14px; font-weight: 600; letter-spacing: -0.02em; }
+  .hp-run { border: none; background: var(--accent); color: #fff; font-family: inherit; font-size: 11.5px; font-weight: 600; padding: 5px 11px; border-radius: 999px; cursor: pointer; }
+  .hp-row { display: grid; grid-template-columns: 14px 1fr auto; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--hairline); }
+  .hp-row .h-dot { margin: 0; }
+  .hp-name { font-size: 13px; font-weight: 600; }
+  .hp-sub { font-size: 11px; color: var(--ink-secondary); margin-top: 1px; }
+  .hp-val { font-size: 12px; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+  .hp-foot { font-size: 10.5px; color: var(--ink-secondary); border-top: 1px solid var(--hairline); padding-top: 9px; }
+
+  .tour-bar { position: fixed; bottom: 30px; left: 50%; transform: translate(-50%, 20px); z-index: 32; width: min(640px, calc(100vw - 24px)); border-radius: 22px; padding: 16px 18px 14px; opacity: 0; pointer-events: none; transition: opacity 360ms var(--ease-apple), transform 360ms var(--ease-apple); }
+  .tour-bar.open { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .tb-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+  .tb-title { font-size: 21px; font-weight: 650; letter-spacing: -0.03em; margin: 4px 0 4px; }
+  .tb-text { font-size: 13.5px; line-height: 1.5; color: var(--ink-primary); opacity: 0.86; min-height: 40px; }
+  .tb-segs { display: flex; gap: 4px; margin: 12px 0 10px; }
+  .tb-seg { flex: 1; height: 3px; border-radius: 999px; background: rgba(120,120,128,0.25); overflow: hidden; }
+  .tb-seg i { display: block; height: 100%; width: 0; background: var(--accent); }
+  .tb-seg.done i { width: 100%; }
+  .tb-seg.cur i { width: 100%; animation: segFill var(--dwell, 7s) linear forwards; }
+  .tour-bar.paused .tb-seg.cur i { animation-play-state: paused; }
+  @keyframes segFill { from { width: 0; } to { width: 100%; } }
+  .tb-ctrl { display: flex; align-items: center; justify-content: space-between; }
+  .tb-btns { display: inline-flex; gap: 6px; }
+  .tb-btn { border: none; background: rgba(120,120,128,0.16); color: var(--ink-primary); width: 34px; height: 34px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; transition: background 160ms, transform 160ms var(--ease-apple); }
+  .tb-btn:hover { background: rgba(120,120,128,0.28); transform: scale(1.05); }
+  .tb-btn svg { width: 14px; height: 14px; }
+  .tb-exit { border: none; background: transparent; color: var(--ink-secondary); font-family: inherit; font-size: 12px; font-weight: 500; cursor: pointer; padding: 6px 10px; border-radius: 999px; }
+  .tb-exit:hover { background: rgba(120,120,128,0.16); color: var(--ink-primary); }
+  body.touring .sheet-backdrop { padding-bottom: 232px; }
+  body.touring .sheet { max-height: calc(100vh - 306px); }
+
+  .present-chip { position: fixed; left: 22px; bottom: 22px; z-index: 20; display: none; align-items: center; gap: 12px; padding: 10px 16px 10px 14px; border-radius: 16px; }
+  body.presenting:not(.touring) .present-chip { display: inline-flex; }
+  .pc-live { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #FF453A; }
+  .pc-live i { width: 7px; height: 7px; border-radius: 50%; background: #FF453A; animation: hBusy 1s ease-in-out infinite alternate; }
+  .pc-title { font-size: 14px; font-weight: 600; letter-spacing: -0.02em; }
+  .pc-time { font-size: 12px; color: var(--ink-secondary); font-variant-numeric: tabular-nums; }
+  .pc-exit { border: none; background: rgba(120,120,128,0.18); color: var(--ink-secondary); font-family: inherit; font-size: 11px; padding: 5px 10px; border-radius: 999px; cursor: pointer; }
+  body.presenting .inspector, body.presenting .top-pill, body.presenting .incident-pill, body.presenting .bottom-controls,
+  body.presenting .legend-pill, body.presenting .explain-card, body.presenting .replay-dock, body.presenting .health-pop,
+  body.presenting .maplibregl-ctrl-bottom-right { opacity: 0 !important; pointer-events: none !important; transform: none; visibility: hidden; transition: opacity 320ms var(--ease-apple), visibility 0s linear 320ms; }
+  body.presenting .top-pill { transform: translateX(-50%); }
+  body.presenting.touring .replay-dock { display: none; }
+  .tour-cta { margin-top: 8px; width: 100%; border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.08); color: #fff; font-family: inherit; font-size: 13px; font-weight: 600; padding: 9px 14px; border-radius: 10px; cursor: pointer; transition: background 160ms; }
+  .tour-cta:hover { background: rgba(255,255,255,0.16); }
+  .insp-chev { display: none; margin-left: auto; width: 28px; height: 28px; border-radius: 50%; background: rgba(120,120,128,0.16); align-items: center; justify-content: center; flex-shrink: 0; transition: transform 240ms var(--ease-apple); }
+  .insp-chev svg { width: 12px; height: 12px; }
+
+  .world-overlay.hidden, .world-overlay.hidden * { pointer-events: none !important; visibility: hidden; transition: opacity 420ms var(--ease-apple), visibility 0s linear 420ms; }
+  .hp-mode-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0 10px; border-top: 1px solid var(--hairline); }
+  .hp-mode-lbl { font-size: 11px; font-weight: 600; color: var(--ink-secondary); text-transform: uppercase; letter-spacing: 0.05em; }
+  .hp-seg { display: inline-flex; padding: 3px; border-radius: 999px; background: rgba(120,120,128,0.14); gap: 2px; }
+  .hp-seg-btn { border: none; background: transparent; color: var(--ink-secondary); font-family: inherit; font-size: 11px; font-weight: 600; padding: 4px 10px; border-radius: 999px; cursor: pointer; transition: all 160ms var(--ease-apple); }
+  .hp-seg-btn.active { background: var(--pill-active-bg); color: var(--pill-active-ink); box-shadow: 0 1px 4px rgba(0,0,0,0.12); }
+  .hp-err { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255,69,58,0.12); border: 1px solid rgba(255,69,58,0.28); color: #FF453A; font-size: 11px; line-height: 1.4; display: none; }
+  .hp-err.show { display: block; }
+  .sheet-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  @media (max-width: 960px) { .sheet-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .sk-card { background: var(--glass-card); border: 1px solid var(--hairline); border-radius: 14px; padding: 12px 14px; }
+  .sk-k { font-size: 11px; font-weight: 600; color: var(--ink-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+  .sk-v { font-size: 20px; font-weight: 650; letter-spacing: -0.025em; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .sk-s { font-size: 11.5px; color: var(--ink-secondary); margin-top: 2px; }
+  .matrix-cell.now { outline: 2px solid var(--ink-primary); outline-offset: 1px; transform: scale(1.12); z-index: 2; }
+  .sheet-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  /* ---------- Tablet ---------- */
+  @media (max-width: 1100px) and (min-width: 901px) {
+    .inspector { width: 300px; }
+    .replay-dock { left: 332px; transform: none; width: 330px; padding-right: 10px; }
+    .rp-live span { display: none; }
+    .explain-card { width: 300px; }
+    .bottom-controls { right: 58px; }
+    .legend-pill { display: none; }
+    .tour-bar { left: calc(50% + 150px); width: min(560px, calc(100vw - 340px)); }
+    .world-hub-card { width: 300px; right: 24px; }
+    .world-h1 { font-size: 34px; }
+  }
+
+  /* ---------- Mobile ---------- */
+  @media (max-width: 900px) {
+    .inspector { top: auto; bottom: 10px; left: 10px; right: 10px; width: auto; max-height: 52vh; border-radius: 22px; z-index: 26; }
+    .insp-head { cursor: pointer; padding: 14px 14px 12px; position: relative; }
+    .insp-head::before { content: ""; position: absolute; top: 6px; left: 50%; transform: translateX(-50%); width: 36px; height: 4px; border-radius: 999px; background: rgba(120,120,128,0.35); }
+    .insp-chev { display: inline-flex; }
+    .inspector.collapsed .insp-metrics, .inspector.collapsed .weather-strip, .inspector.collapsed .corridor-list, .inspector.collapsed .insp-foot { display: none; }
+    .inspector.collapsed .insp-head { border-bottom: none; }
+    .inspector:not(.collapsed) .insp-chev { transform: rotate(180deg); }
+    .top-pill { top: 10px; max-width: calc(100vw - 20px); overflow-x: auto; scrollbar-width: none; }
+    .top-pill::-webkit-scrollbar { display: none; }
+    .seg-btn { padding: 7px 13px; font-size: 12.5px; white-space: nowrap; }
+    .incident-pill { top: 58px; left: 10px; right: 10px; max-width: none; }
+    .replay-badge { top: 110px; }
+    .replay-dock { bottom: 84px; width: calc(100vw - 20px); padding: 7px 12px 7px 7px; }
+    .rp-live span { display: none; }
+    .bottom-controls { right: 10px; left: 10px; bottom: 146px; align-items: stretch; flex-direction: row; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+    .ctrl-pill { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+    .ctrl-btn { padding: 6px 9px; font-size: 11.5px; white-space: nowrap; }
+    body.insp-open .bottom-controls, body.insp-open .replay-dock { display: none; }
+    .maplibregl-ctrl-bottom-right { display: none; }
+    .maplibregl-ctrl-attrib { bottom: 2px !important; right: 6px !important; }
+    .explain-card { top: auto; bottom: 10px; left: 10px; right: 10px; width: auto; max-height: 58vh; z-index: 34; }
+    .health-pop { right: 10px; left: 10px; width: auto; bottom: 190px; }
+    .sheet-backdrop { padding: 58px 8px 8px; }
+    .sheet { padding: 16px 14px; border-radius: 18px; max-height: calc(100vh - 70px); }
+    .sheet-title { font-size: 17px; }
+    .chart-box { height: 220px; }
+    .matrix-wrap, .matrix-hours { overflow-x: auto; }
+    .matrix-row, .matrix-hours { min-width: 520px; }
+    .archive-table { display: block; overflow-x: auto; white-space: nowrap; }
+    .tour-bar { bottom: 10px; width: calc(100vw - 20px); padding: 14px 14px 12px; }
+    .tb-title { font-size: 18px; }
+    .tb-text { font-size: 13px; }
+    body.touring .sheet-backdrop { padding-bottom: 250px; }
+    body.touring .sheet { max-height: calc(100vh - 330px); }
+    .present-chip { left: 10px; bottom: 10px; right: 10px; justify-content: space-between; }
+    .pc-time { display: none; }
+    .world-header { top: 16px; left: 18px; right: 18px; max-width: none; }
+    .world-h1 { font-size: 27px; }
+    .world-desc { font-size: 12.5px; }
+    .world-hub-card { left: 12px; right: 12px; width: auto; top: auto; bottom: 74px; padding: 14px 16px; }
+    .hub-desc { display: none; }
+    .world-hubs-bar { bottom: 14px; max-width: calc(100vw - 20px); overflow-x: auto; }
+    .hub-pill-btn { padding: 6px 11px; font-size: 12px; white-space: nowrap; }
+    .pre-brand { font-size: 24px; }
+    .lane-scene { width: 170vw; margin: -50px -35vw -60px; transform: scale(0.588); transform-origin: center; }
+  }
+  @media (max-height: 560px) and (max-width: 900px) {
+    .world-desc { display: none; }
+    .world-hub-card { display: none; }
+  }
+</style>
+</head>
+<body>
+  <!-- Kinetic Traffic-Jam Preloader -->
+  <div class="preloader" id="preloader">
+    <div class="pre-stage">
+      <div class="pre-signal"><span class="sig-dot"></span><span class="sig-txt"><span class="s1">Congestion detected</span><span class="s2">Rerouting</span><span class="s3">Corridor clear</span></span></div>
+      <div class="lane-scene">
+        <div class="skyline far"></div>
+        <div class="skyline near"></div>
+        <div class="road"></div>
+        <div class="speed-lines"><i></i><i></i><i></i><i></i></div>
+        <div class="pcar jam j4" data-car></div>
+        <div class="pcar jam j3" data-car></div>
+        <div class="pcar jam j2" data-car></div>
+        <div class="pcar jam j1" data-car></div>
+        <div class="pcar hero" data-car></div>
+      </div>
+      <div class="pre-brand">Egypt Traffic &amp; Transit</div>
+      <div class="pre-sub">Real-time spatial command</div>
+      <div class="pre-progress">
+        <div class="pre-bar"><b></b></div>
+        <div class="pre-meta"><span id="pre-step">Connecting to corridors</span><span id="pre-pct">0%</span></div>
+      </div>
+    </div>
+    <button class="pre-skip" id="pre-skip">Skip</button>
+  </div>
+
+  <div id="map"></div>
+
+  <!-- 3D Globe World View Overlay -->
+  <div class="world-overlay" id="world-overlay">
+    <div class="world-header">
+      <div class="world-kicker">Global Mobility Network</div>
+      <h1 class="world-h1">Real-time traffic intelligence.</h1>
+      <p class="world-desc">Drag to rotate the Earth. Select an active deployment hub to zoom directly into live street-level telemetry.</p>
+    </div>
+
+    <div class="world-hub-card" id="world-hub-card">
+      <div class="hub-status" id="hub-status"><span class="hub-dot"></span><span>Active Deployment</span></div>
+      <div class="hub-title" id="hub-title">Egypt · Cairo &amp; Alexandria</div>
+      <div class="hub-desc" id="hub-desc">24/7 Azure Stream Analytics pipeline monitoring 6 arterial corridors, Open-Meteo weather, and 18 transit buses.</div>
+      <div class="hub-stats" id="hub-stats">
+        <div><div class="hub-k">Corridors</div><div class="hub-v">6 Live</div></div>
+        <div><div class="hub-k">Transit</div><div class="hub-v">18 Buses</div></div>
+        <div><div class="hub-k">Latency</div><div class="hub-v">1–2 sec</div></div>
+      </div>
+      <button class="enter-btn" id="btn-enter-hub">Enter Egypt Command →</button>
+    </div>
+
+    <div class="world-hubs-bar" id="world-hubs-bar">
+      <button class="hub-pill-btn active" data-hub="egypt">Egypt (Active)</button>
+      <button class="hub-pill-btn" data-hub="riyadh">Riyadh</button>
+      <button class="hub-pill-btn" data-hub="dubai">Dubai</button>
+      <button class="hub-pill-btn" data-hub="london">London</button>
+    </div>
+  </div>
+
+  <!-- Live Command UI (Hidden while in Globe World View) -->
+  <div class="command-ui hidden" id="command-ui">
+    <nav class="top-pill glass" aria-label="Dashboard views">
+      <button class="seg-btn active" data-view="map">Map</button>
+      <button class="seg-btn" data-view="trends">Trends</button>
+      <button class="seg-btn" data-view="baselines">Baselines</button>
+      <button class="seg-btn" data-view="alerts">Alerts</button>
+    </nav>
+
+    <aside class="inspector glass">
+      <div class="insp-head">
+        <div class="brand-mark">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/>
+            <circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/>
+          </svg>
+        </div>
+        <div>
+          <div class="insp-title">Egypt Traffic &amp; Transit</div>
+          <div class="insp-sub" id="insp-clock">--:--:-- UTC+2 · 18 buses</div>
+        </div>
+      </div>
+
+      <div class="insp-metrics">
+        <div><div class="metric-k">Cairo avg</div><div class="metric-v" id="m-cairo">--</div></div>
+        <div><div class="metric-k">Alex avg</div><div class="metric-v" id="m-alex">--</div></div>
+        <div><div class="metric-k">Corridors</div><div class="metric-v" id="m-corr">6 / 6</div></div>
+      </div>
+
+      <div class="weather-strip" id="weather-strip"></div>
+      <div class="corridor-list" id="corridor-list"></div>
+
+      <div class="insp-foot">
+        <button class="jam-btn" id="btn-simulate-jam">Simulate Jam</button>
+        <span class="source-tag" id="source-tag">Simulation · 10s</span>
+      </div>
+    </aside>
+
+    <div class="incident-pill glass" id="incident-pill" title="Fly to latest incident">
+      <div class="inc-bar" id="inc-bar"></div>
+      <div>
+        <div class="inc-title" id="inc-title">No active critical alerts</div>
+        <div class="inc-meta" id="inc-meta">Monitoring 6 corridors</div>
+      </div>
+    </div>
+
+    <div class="legend-pill glass" id="legend-pill"></div>
+
+    <div class="bottom-controls">
+      <div class="ctrl-pill glass">
+        <button class="ctrl-btn" id="btn-globe">Globe</button>
+        <button class="ctrl-btn active" data-cam="Cairo">Cairo</button>
+        <button class="ctrl-btn" data-cam="Alexandria">Alexandria</button>
+        <button class="ctrl-btn" data-cam="All Egypt">All Egypt</button>
+      </div>
+      <div class="ctrl-pill glass">
+        <button class="ctrl-btn active" data-style="Daylight 3D">Daylight 3D</button>
+        <button class="ctrl-btn" data-style="Satellite">Satellite</button>
+        <button class="ctrl-btn" data-style="Night">Night</button>
+        <button class="ctrl-btn active" id="btn-pitch">3D</button>
+      </div>
+    </div>
+
+    <div class="sheet-backdrop" id="sheet-backdrop">
+      <div class="sheet" id="sheet-content"></div>
+    </div>
+  </div>
+
+<script>
+(function() {
+  const RTL_PLUGIN_URL = "https://unpkg.com/@mapbox/mapbox-gl-rtl-text@0.2.3/mapbox-gl-rtl-text.min.js";
+  const OPENFREEMAP_LIBERTY = "https://tiles.openfreemap.org/styles/liberty";
+  const CARTO_DARK_MATTER = "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json";
+  const OPENFREEMAP_PLANET = "https://tiles.openfreemap.org/planet";
+  const ESRI_SATELLITE_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}";
+  const ESRI_LABELS_TILES = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
+
+  const HUBS = {
+    egypt: {
+      id: "egypt", name: "Egypt · Cairo & Alexandria", status: "Active Deployment", active: true,
+      coords: [31.2357, 30.0444],
+      desc: "24/7 Azure Stream Analytics pipeline monitoring 6 arterial corridors, Open-Meteo weather, and 18 transit buses.",
+      stats: [["Corridors", "6 Live"], ["Transit", "18 Buses"], ["Latency", "1–2 sec"]],
+      cta: "Enter Egypt Command →"
+    },
+    riyadh: {
+      id: "riyadh", name: "Saudi Arabia · Riyadh", status: "Planned Expansion", active: false,
+      coords: [46.6753, 24.7136],
+      desc: "Future GCC corridor telemetry node for King Fahd Road and Riyadh Ring Road.",
+      stats: [["Status", "Planned"], ["Phase", "Q2 2027"], ["Region", "MENA"]],
+      cta: "Preview Hub (Coming Soon)"
+    },
+    dubai: {
+      id: "dubai", name: "UAE · Dubai", status: "Planned Expansion", active: false,
+      coords: [55.2708, 25.2048],
+      desc: "Future Sheikh Zayed Road & RTA transit integration hub.",
+      stats: [["Status", "Planned"], ["Phase", "Q3 2027"], ["Region", "MENA"]],
+      cta: "Preview Hub (Coming Soon)"
+    },
+    london: {
+      id: "london", name: "UK · Greater London", status: "Planned Expansion", active: false,
+      coords: [-0.1276, 51.5072],
+      desc: "Future TfL open-data benchmark adapter for M25 & Central London arteries.",
+      stats: [["Status", "Planned"], ["Phase", "Q4 2027"], ["Region", "Europe"]],
+      cta: "Preview Hub (Coming Soon)"
+    }
+  };
+
+  let INITIALIZED = false;
+  let STATE = null;
+  let map = null;
+  let popup = null;
+  let spinFrame = null;
+  const activeCharts = [];
+
+  function dismissPreloader() {
+    const pre = document.getElementById("preloader");
+    if (!pre || pre.classList.contains("sweep-out")) return;
+    pre.classList.add("sweep-out");
+    setTimeout(() => pre.classList.add("hidden"), 860);
+  }
+
+  document.getElementById("pre-skip").addEventListener("click", dismissPreloader);
+  const CAR_SVG = `<svg viewBox="0 0 120 50" aria-hidden="true">
+    <ellipse class="shadow" cx="60" cy="47" rx="52" ry="3.2"/>
+    <path class="body" d="M5 33C5 27 7 24 13 23L30 21C36 12 45 7 57 7H79C87 7 93 12 99 19L109 21C115 22.5 117.5 26 117.5 31V35C117.5 37 115.8 38.5 113.5 38.5H9C6.5 38.5 5 37 5 35Z"/>
+    <path class="roofline" d="M36 19C41.5 12.5 48 9.6 57 9.6H79C84 9.6 88.5 12.5 93 18Z" opacity="0.5"/>
+    <path class="glass" d="M37.5 19.5C42 13 48 10.8 56 10.8H62.5V19.5ZM67 10.8H78.5C83.5 10.8 87.5 13.6 92 19.5H67Z"/>
+    <rect class="tail" x="5" y="26" width="3.6" height="5.4" rx="1.6"/>
+    <rect class="head" x="113" y="26" width="4.6" height="4" rx="1.8"/>
+    <path class="beam" d="M117 27L150 18V42Z"/>
+    <path d="M14 38.5a14 14 0 0 1 28 0Z" fill="rgba(0,16,70,0.5)"/>
+    <path d="M80 38.5a14 14 0 0 1 28 0Z" fill="rgba(0,16,70,0.5)"/>
+    <g transform="translate(28 38.5)"><circle class="tire" r="9"/><circle class="rim" r="5.4"/><g class="spin"><path class="spoke" d="M0-5V5M-5 0H5M-3.5-3.5L3.5 3.5M-3.5 3.5L3.5-3.5"/></g></g>
+    <g transform="translate(94 38.5)"><circle class="tire" r="9"/><circle class="rim" r="5.4"/><g class="spin"><path class="spoke" d="M0-5V5M-5 0H5M-3.5-3.5L3.5 3.5M-3.5 3.5L3.5-3.5"/></g></g>
+  </svg>`;
+  (function injectDefs() {
+    const d = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    d.setAttribute("width", "0"); d.setAttribute("height", "0"); d.style.position = "absolute";
+    d.innerHTML = `<defs>
+      <linearGradient id="pcBodyHero" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.55" stop-color="#F1F5FF"/><stop offset="1" stop-color="#C9D8F5"/></linearGradient>
+      <linearGradient id="pcBodyJam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.62"/><stop offset="1" stop-color="#BBD0F7" stop-opacity="0.4"/></linearGradient>
+      <linearGradient id="pcBodyJam2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CFE0FF" stop-opacity="0.55"/><stop offset="1" stop-color="#8FB1EE" stop-opacity="0.38"/></linearGradient>
+      <linearGradient id="pcGlass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B3A9E" stop-opacity="0.75"/><stop offset="1" stop-color="#0A2F7E" stop-opacity="0.9"/></linearGradient>
+      <linearGradient id="pcBeam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFF6D6" stop-opacity="0.8"/><stop offset="1" stop-color="#FFF6D6" stop-opacity="0"/></linearGradient>
+    </defs>`;
+    document.body.appendChild(d);
+  })();  document.querySelectorAll("[data-car]").forEach(el => { el.innerHTML = CAR_SVG; });
+  (function preProgress() {
+    const pct = document.getElementById("pre-pct"), step = document.getElementById("pre-step");
+    const steps = [[0, "Connecting to corridors"], [30, "Snapping road geometry"], [60, "Syncing live telemetry"], [90, "Ready"]];
+    const t0 = performance.now(), D = 4100;
+    (function tick(now) {
+      const t = Math.min(1, (now - t0) / D), e = t < 0.5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2, v = Math.round(e * 100);
+      pct.textContent = v + "%";
+      for (const s of steps) if (v >= s[0]) step.textContent = s[1];
+      if (t < 1) requestAnimationFrame(tick);
+    })(t0);
+  })();
+  setTimeout(dismissPreloader, 4500);
+
+  function destroyCharts() {
+    while (activeCharts.length) {
+      const ch = activeCharts.pop();
+      try { ch.destroy(); } catch (e) {}
+    }
+    if (STATE && STATE.charts) {
+      STATE.charts = { speed: null, ci: null, hourly: null, weather: null };
+    }
+  }
+
+  function getGlobeStyle() {
+    return {
+      version: 8,
+      projection: { type: "globe" },
+      sources: {
+        "esri-sat": { type: "raster", tiles: [ESRI_SATELLITE_TILES], tileSize: 256, attribution: "Esri World Imagery" },
+        "esri-labels": { type: "raster", tiles: [ESRI_LABELS_TILES], tileSize: 256 }
+      },
+      layers: [
+        { id: "sat-base", type: "raster", source: "esri-sat" },
+        { id: "sat-labels", type: "raster", source: "esri-labels", paint: { "raster-opacity": 0.78 } }
+      ]
+    };
+  }
+
+  function getStyleConfig(mode) {
+    if (mode === "Satellite") {
+      return {
+        version: 8,
+        glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+        sources: {
+          "esri-sat": { type: "raster", tiles: [ESRI_SATELLITE_TILES], tileSize: 256, attribution: "Esri World Imagery" },
+          "esri-labels": { type: "raster", tiles: [ESRI_LABELS_TILES], tileSize: 256 }
+        },
+        layers: [
+          { id: "sat-base", type: "raster", source: "esri-sat" },
+          { id: "sat-labels", type: "raster", source: "esri-labels", paint: { "raster-opacity": 0.92 } }
+        ]
+      };
+    }
+    if (mode === "Night") return CARTO_DARK_MATTER;
+    return OPENFREEMAP_LIBERTY;
+  }
+
+  function formatCairo12h(dateObj, withSeconds) {
+    const d = dateObj || new Date(Date.now() + 2 * 3600 * 1000);
+    const h24 = d.getUTCHours(), m = d.getUTCMinutes(), s = d.getUTCSeconds();
+    const ampm = h24 < 12 ? "AM" : "PM";
+    const h12 = h24 % 12 || 12;
+    const mm = String(m).padStart(2, "0"), ss = String(s).padStart(2, "0");
+    return withSeconds ? (h12 + ":" + mm + ":" + ss + " " + ampm) : (h12 + ":" + mm + " " + ampm);
+  }
+
+  function haversineM(lon1, lat1, lon2, lat2) {
+    const R = 6371000, rad = Math.PI / 180;
+    const dLat = (lat2 - lat1) * rad, dLon = (lon2 - lon1) * rad;
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+  }
+
+  function computePolylineMetrics(pts) {
+    if (!pts || pts.length < 2) return { cum: [0], totalM: 1 };
+    const cum = [0];
+    let total = 0;
+    for (let i = 1; i < pts.length; i++) {
+      total += haversineM(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+      cum.push(total);
+    }
+    return { cum, totalM: Math.max(1, total) };
+  }
+
+  function samplePolylineAtMeters(pts, metrics, distM) {
+    if (!pts || pts.length < 2) return { lon: pts[0][0], lat: pts[0][1], heading: 0 };
+    const d = Math.max(0, Math.min(metrics.totalM, distM));
+    const cum = metrics.cum;
+    let lo = 0, hi = cum.length - 2;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (cum[mid + 1] < d) lo = mid + 1; else hi = mid;
+    }
+    const segLen = Math.max(0.01, cum[lo + 1] - cum[lo]);
+    const lt = (d - cum[lo]) / segLen;
+    const [x1, y1] = pts[lo], [x2, y2] = pts[lo + 1];
+    const heading = (Math.atan2(x2 - x1, y2 - y1) * 180 / Math.PI + 360) % 360;
+    return { lon: +(x1 + (x2 - x1) * lt).toFixed(5), lat: +(y1 + (y2 - y1) * lt).toFixed(5), heading: Math.round(heading) };
+  }
+
+  function snapToCorridor(corridorId, lon, lat, corridorsOpt, metricsOpt) {
+    const corrs = corridorsOpt || (STATE && STATE.data && STATE.data.corridors) || [];
+    const c = corrs.find(x => x.corridor_id === corridorId);
+    const pts = c && c.polyline;
+    if (!pts || pts.length < 2) return { lon, lat, distM: 0, heading: 0 };
+    const m = (metricsOpt && metricsOpt[corridorId]) || (STATE && STATE.polyMetrics && STATE.polyMetrics[corridorId]) || computePolylineMetrics(pts);
+    let bestD2 = Infinity, bestLon = lon, bestLat = lat, bestDistM = 0, bestHeading = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+      const dx = bx - ax, dy = by - ay;
+      const len2 = dx * dx + dy * dy;
+      const t = len2 > 0 ? Math.max(0, Math.min(1, ((lon - ax) * dx + (lat - ay) * dy) / len2)) : 0;
+      const px = ax + t * dx, py = ay + t * dy;
+      const d2 = (lon - px) * (lon - px) + (lat - py) * (lat - py);
+      if (d2 < bestD2) {
+        bestD2 = d2; bestLon = px; bestLat = py;
+        bestDistM = m.cum[i] + t * (m.cum[i + 1] - m.cum[i]);
+        bestHeading = Math.round((Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360);
+      }
+    }
+    return { lon: +bestLon.toFixed(5), lat: +bestLat.toFixed(5), distM: bestDistM, heading: bestHeading };
+  }
+
+  function lerpAngle(a, b, t) {
+    const diff = ((b - a + 540) % 360) - 180;
+    return (a + diff * t + 360) % 360;
+  }
+
+  function interpolateAlong(pts, t) {
+    if (!pts || pts.length < 2) return { lon: pts[0][0], lat: pts[0][1], heading: 0 };
+    const clamped = Math.max(0, Math.min(1, t));
+    const segs = pts.length - 1;
+    const scaled = clamped * segs;
+    const idx = Math.min(Math.floor(scaled), segs - 1);
+    const lt = scaled - idx;
+    const [x1, y1] = pts[idx];
+    const [x2, y2] = pts[idx + 1];
+    const heading = (Math.atan2(x2 - x1, y2 - y1) * 180 / Math.PI + 360) % 360;
+    return { lon: +(x1 + (x2 - x1) * lt).toFixed(5), lat: +(y1 + (y2 - y1) * lt).toFixed(5), heading: Math.round(heading) };
+  }
+
+  function buildCorridorLinesGeoJSON() {
+    return {
+      type: "FeatureCollection",
+      features: v3Corridors().map(c => ({
+        type: "Feature",
+        geometry: { type: "LineString", coordinates: c.polyline },
+        properties: {
+          corridor_id: c.corridor_id, display_name: c.display_name, city: c.city,
+          status_label: c.status_label, color: c.color, avg_speed_kmh: c.avg_speed_kmh,
+          free_flow_speed_kmh: c.free_flow_speed_kmh, congestion_index: c.congestion_index, cairo_time: c.cairo_time
+        }
+      }))
+    };
+  }
+
+  function corridorAnchor(c) {
+    if (c && c.polyline && c.polyline.length) {
+      return c.polyline[Math.floor(c.polyline.length / 2)];
+    }
+    return [c.lon, c.lat];
+  }
+
+  function buildCorridorNodesGeoJSON() {
+    return {
+      type: "FeatureCollection",
+      features: v3Corridors().map(c => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: corridorAnchor(c) },
+        properties: {
+          corridor_id: c.corridor_id, display_name: c.display_name, city: c.city,
+          status_label: c.status_label, color: c.color, avg_speed_kmh: c.avg_speed_kmh,
+          free_flow_speed_kmh: c.free_flow_speed_kmh, congestion_index: c.congestion_index,
+          cairo_time: c.cairo_time, label: c.display_name + " · " + Math.round(c.avg_speed_kmh) + " km/h"
+        }
+      }))
+    };
+  }
+
+  function buildBusesGeoJSON() {
+    const byId = Object.fromEntries((STATE.data.corridors || []).map(c => [c.corridor_id, c]));
+    return {
+      type: "FeatureCollection",
+      features: (STATE.busProgress || []).map(b => {
+        const corr = byId[b.corridor_id];
+        const m = STATE.polyMetrics && STATE.polyMetrics[b.corridor_id];
+        const pos = (corr && m) ? samplePolylineAtMeters(corr.polyline, m, b.distM) : { lon: 31.23, lat: 30.05, heading: 0 };
+        const hdg = b.dir < 0 ? (pos.heading + 180) % 360 : pos.heading;
+        return {
+          type: "Feature",
+          geometry: { type: "Point", coordinates: [pos.lon, pos.lat] },
+          properties: {
+            vehicle_id: b.vehicle_id, corridor_id: b.corridor_id, corridor_name: b.corridor_name || b.corridor_id,
+            speed_kmh: Math.round((b.dispSpeed || b.speed_kmh || 0) * 10) / 10,
+            heading_deg: hdg, cairo_time: b.cairo_time || ""
+          }
+        };
+      })
+    };
+  }
+
+  function addWorldLayers() {
+    if (!map || !map.style || !STATE.worldMode || map.getLayer("world-hubs-layer")) return;
+    try {
+      const hubFeatures = Object.values(HUBS).map(h => ({
+        type: "Feature",
+        geometry: { type: "Point", coordinates: h.coords },
+        properties: { id: h.id, name: h.name, active: h.active ? 1 : 0 }
+      }));
+      const arcFeatures = Object.values(HUBS)
+        .filter(h => !h.active)
+        .map(h => ({
+          type: "Feature",
+          geometry: { type: "LineString", coordinates: [HUBS.egypt.coords, h.coords] }
+        }));
+
+      map.addSource("world-arcs", { type: "geojson", data: { type: "FeatureCollection", features: arcFeatures } });
+      map.addSource("world-hubs", { type: "geojson", data: { type: "FeatureCollection", features: hubFeatures } });
+
+      map.addLayer({
+        id: "world-arcs-layer",
+        type: "line",
+        source: "world-arcs",
+        paint: { "line-color": "rgba(255, 255, 255, 0.42)", "line-width": 1.6, "line-dasharray": [3, 3] }
+      });
+
+      map.addLayer({
+        id: "world-hubs-halo",
+        type: "circle",
+        source: "world-hubs",
+        paint: {
+          "circle-radius": ["case", ["==", ["get", "active"], 1], 18, 9],
+          "circle-color": ["case", ["==", ["get", "active"], 1], "rgba(52, 211, 153, 0.28)", "rgba(255, 255, 255, 0.14)"]
+        }
+      });
+
+      map.addLayer({
+        id: "world-hubs-layer",
+        type: "circle",
+        source: "world-hubs",
+        paint: {
+          "circle-radius": ["case", ["==", ["get", "active"], 1], 8, 5],
+          "circle-color": ["case", ["==", ["get", "active"], 1], "#34D399", "#F5F5F7"],
+          "circle-stroke-width": 2,
+          "circle-stroke-color": "#0F172A"
+        }
+      });
+    } catch (e) {}
+  }
+
+  function addTelemetryLayers() {
+    if (!map || !map.style || STATE.worldMode || map.getLayer("buses-layer")) return;
+    try {
+      if (STATE.styleMode === "Night" && STATE.pitch3d) {
+        try {
+          if (!map.getSource("ofm-3d")) {
+            map.addSource("ofm-3d", { type: "vector", url: OPENFREEMAP_PLANET });
+            map.addLayer({
+              id: "3d-buildings",
+              source: "ofm-3d",
+              "source-layer": "building",
+              type: "fill-extrusion",
+              minzoom: 12,
+              paint: {
+                "fill-extrusion-color": "#1E222B",
+                "fill-extrusion-height": ["coalesce", ["get", "render_height"], 14],
+                "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+                "fill-extrusion-opacity": 0.72
+              }
+            });
+          }
+        } catch (e) {}
+      }
+
+      map.addSource("corridor-lines", { type: "geojson", data: buildCorridorLinesGeoJSON() });
+      map.addSource("corridor-nodes", { type: "geojson", data: buildCorridorNodesGeoJSON() });
+      map.addSource("buses", { type: "geojson", data: buildBusesGeoJSON() });
+
+      map.addLayer({
+        id: "corridors-glow",
+        type: "line",
+        source: "corridor-lines",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": ["get", "color"], "line-width": 11, "line-opacity": STATE.styleMode === "Daylight 3D" ? 0.24 : 0.36 }
+      });
+
+      map.addLayer({
+        id: "corridors-core",
+        type: "line",
+        source: "corridor-lines",
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": ["get", "color"], "line-width": 4.8, "line-opacity": 0.96 }
+      });
+
+      map.addLayer({
+        id: "corridors-node-circle",
+        type: "circle",
+        source: "corridor-nodes",
+        paint: { "circle-radius": 6.5, "circle-color": ["get", "color"], "circle-stroke-width": 2, "circle-stroke-color": "#FFFFFF" }
+      });
+
+      map.addLayer({
+        id: "buses-layer",
+        type: "circle",
+        source: "buses",
+        paint: { "circle-radius": 6.5, "circle-color": "#0071E3", "circle-stroke-width": 2.2, "circle-stroke-color": "#FFFFFF" }
+      });
+
+      try {
+        map.addLayer({
+          id: "corridors-labels",
+          type: "symbol",
+          source: "corridor-nodes",
+          layout: {
+            "text-field": ["get", "label"],
+            "text-size": 11.5,
+            "text-offset": [0, -1.45],
+            "text-anchor": "bottom",
+            "text-allow-overlap": false
+          },
+          paint: {
+            "text-color": STATE.styleMode === "Daylight 3D" ? "#1D1D1F" : "#F5F5F7",
+            "text-halo-color": STATE.styleMode === "Daylight 3D" ? "rgba(255,255,255,0.92)" : "rgba(11,12,14,0.92)",
+            "text-halo-width": 1.8
+          }
+        });
+      } catch (e) {}
+    } catch (err) {}
+  }
+
+  function startGlobeSpin() {
+    stopGlobeSpin();
+    function spin() {
+      if (!STATE.worldMode || STATE.userInteracting || !map) return;
+      const center = map.getCenter();
+      center.lng -= 0.045;
+      map.jumpTo({ center });
+      spinFrame = requestAnimationFrame(spin);
+    }
+    spinFrame = requestAnimationFrame(spin);
+  }
+
+  function stopGlobeSpin() {
+    if (spinFrame) {
+      cancelAnimationFrame(spinFrame);
+      spinFrame = null;
+    }
+  }
+
+  function selectWorldHub(hubId) {
+    const hub = HUBS[hubId] || HUBS.egypt;
+    STATE.userInteracting = true;
+    stopGlobeSpin();
+    document.querySelectorAll(".hub-pill-btn").forEach(b => b.classList.toggle("active", b.dataset.hub === hubId));
+
+    const statusEl = document.getElementById("hub-status");
+    statusEl.innerHTML = `<span class="hub-dot" style="background:${hub.active ? "#34D399" : "#F59E0B"};box-shadow:0 0 10px ${hub.active ? "#34D399" : "#F59E0B"};"></span><span style="color:${hub.active ? "#34D399" : "#FBBF24"};">${hub.status}</span>`;
+    document.getElementById("hub-title").textContent = hub.name;
+    document.getElementById("hub-desc").textContent = hub.desc;
+    document.getElementById("hub-stats").innerHTML = hub.stats.map(([k, v]) => `<div><div class="hub-k">${k}</div><div class="hub-v">${v}</div></div>`).join("");
+    const ctaBtn = document.getElementById("btn-enter-hub");
+    ctaBtn.textContent = hub.cta;
+    ctaBtn.disabled = !hub.active;
+
+    map.flyTo({ center: hub.coords, zoom: hub.active ? 3.1 : 3.4, duration: 1100 });
+  }
+
+  function enterEgyptCommand() {
+    STATE.worldMode = false;
+    STATE.userInteracting = false;
+    stopGlobeSpin();
+    document.getElementById("world-overlay").classList.add("hidden");
+    document.getElementById("command-ui").classList.remove("hidden");
+    document.body.classList.remove("world-active");
+    document.body.classList.toggle("dark-glass", STATE.styleMode !== "Daylight 3D");
+
+    const cam = STATE.data.cameras[STATE.camera];
+    map.setStyle(getStyleConfig(STATE.styleMode), { diff: false });
+    map.once("style.load", () => {
+      try { map.setProjection({ type: "mercator" }); } catch (e) {}
+      addTelemetryLayers();
+      map.flyTo({
+        center: [cam.longitude, cam.latitude],
+        zoom: cam.zoom,
+        pitch: STATE.pitch3d ? 48 : 0,
+        bearing: -10,
+        duration: 2100
+      });
+    });
+  }
+
+  function returnToGlobe() {
+    STATE.worldMode = true;
+    STATE.userInteracting = false;
+    setActiveView("map");
+    if (popup) popup.remove();
+    document.getElementById("command-ui").classList.add("hidden");
+    document.getElementById("world-overlay").classList.remove("hidden");
+    document.body.classList.add("world-active");
+    document.body.classList.remove("dark-glass");
+
+    map.setStyle(getGlobeStyle(), { diff: false });
+    map.once("style.load", () => {
+      try { map.setProjection({ type: "globe" }); } catch (e) {}
+      addWorldLayers();
+      map.flyTo({ center: [24, 24], zoom: 1.85, pitch: 12, bearing: 0, duration: 1400 });
+      setTimeout(startGlobeSpin, 1450);
+    });
+  }
+
+  function showCorridorPopup(e) {
+    map.getCanvas().style.cursor = "pointer";
+    const p = e.features[0].properties;
+    const html =
+      "<div class='pop-head'><span>" + p.display_name + "</span>" +
+      "<span style='color:" + p.color + ";font-size:11.5px;'>" + p.status_label + "</span></div>" +
+      "<div class='pop-sub'>" + p.city + " · " + p.cairo_time + "</div>" +
+      "<div class='pop-row'><span class='pop-k'>Speed</span><span class='pop-v'>" + p.avg_speed_kmh + " / " + p.free_flow_speed_kmh + " km/h</span></div>" +
+      "<div class='pop-row'><span class='pop-k'>Congestion</span><span class='pop-v'>" + p.congestion_index + "</span></div>";
+    popup.setLngLat(e.lngLat).setHTML(html).addTo(map);
+  }
+
+  function showBusPopup(e) {
+    map.getCanvas().style.cursor = "pointer";
+    const p = e.features[0].properties;
+    const coords = e.features[0].geometry.coordinates.slice();
+    const html =
+      "<div class='pop-head'><span style='color:#0071E3;'>" + p.vehicle_id + "</span>" +
+      "<span style='font-size:11.5px;'>" + p.speed_kmh + " km/h</span></div>" +
+      "<div class='pop-sub'>" + p.corridor_name + "</div>" +
+      "<div class='pop-row'><span class='pop-k'>Heading</span><span class='pop-v'>" + p.heading_deg + "°</span></div>" +
+      "<div class='pop-row'><span class='pop-k'>Updated</span><span class='pop-v'>" + p.cairo_time + "</span></div>";
+    popup.setLngLat(coords).setHTML(html).addTo(map);
+  }
+
+  function hidePopup() {
+    map.getCanvas().style.cursor = "";
+    popup.remove();
+  }
+
+  function renderInspector() {
+    const k = STATE.data.kpis;
+    const busCount = STATE.busProgress ? STATE.busProgress.length : 0;
+    document.getElementById("insp-clock").textContent = formatCairo12h(null, true) + " · " + busCount + " buses";
+    document.getElementById("m-cairo").textContent = k.cairo_avg_speed.toFixed(1) + " km/h";
+    document.getElementById("m-alex").textContent = k.alex_avg_speed.toFixed(1) + " km/h";
+    document.getElementById("m-corr").textContent = k.active_corridors + " / 6";
+
+    const wHtml = STATE.data.weather.map(w =>
+      `<span class="weather-chip">` +
+      `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41M2 12h2m16 0h2"/></svg>` +
+      `${w.city} ${w.temperature_c}°C</span>`
+    ).join("");
+    document.getElementById("weather-strip").innerHTML = wHtml + `<span>${STATE.data.weather[0]?.condition_label || "Clear"}</span>`;
+
+    const sorted = [...STATE.data.corridors].sort((a, b) => b.congestion_index - a.congestion_index);
+    document.getElementById("corridor-list").innerHTML = sorted.map(c => `
+      <div class="corridor-item" data-cid="${c.corridor_id}">
+        <div class="corridor-left">
+          <span class="c-dot" style="background:${c.color};"></span>
+          <div>
+            <div class="c-name">${c.display_name}</div>
+            <div class="c-sub">${c.city} · CI ${c.congestion_index.toFixed(2)}</div>
+          </div>
+        </div>
+        <div>
+          <div class="c-speed">${c.avg_speed_kmh.toFixed(1)} km/h</div>
+          <div class="c-status" style="color:${c.color};">${c.status_label}</div>
+        </div>
+      </div>
+    `).join("");
+
+    document.querySelectorAll(".corridor-item").forEach(el => {
+      el.addEventListener("click", () => {
+        const c = STATE.data.corridors.find(x => x.corridor_id === el.dataset.cid);
+        if (!c) return;
+        setActiveView("map");
+        openExplain(c.corridor_id);
+        const anc = corridorAnchor(c);
+        map.flyTo({ center: anc, zoom: 13.0, pitch: STATE.pitch3d ? 50 : 0, duration: 900 });
+        popup.setLngLat(anc).setHTML(
+          `<div class='pop-head'><span>${c.display_name}</span><span style='color:${c.color};font-size:11.5px;'>${c.status_label}</span></div>` +
+          `<div class='pop-sub'>${c.city} · ${c.cairo_time}</div>` +
+          `<div class='pop-row'><span class='pop-k'>Speed</span><span class='pop-v'>${c.avg_speed_kmh} / ${c.free_flow_speed_kmh} km/h</span></div>` +
+          `<div class='pop-row'><span class='pop-k'>Congestion</span><span class='pop-v'>${c.congestion_index}</span></div>`
+        ).addTo(map);
+      });
+    });
+
+    const latest = STATE.data.alerts[0];
+    if (latest) {
+      document.getElementById("inc-title").textContent = latest.display_name + " · " + latest.alert_type;
+      document.getElementById("inc-meta").textContent = latest.cairo_time + " Cairo · " + latest.current_speed_kmh + " km/h · " + latest.severity;
+      document.getElementById("incident-pill").onclick = () => {
+        const c = STATE.data.corridors.find(x => x.corridor_id === latest.corridor_id);
+        if (c) {
+          setActiveView("map");
+          map.flyTo({ center: corridorAnchor(c), zoom: 13.0, duration: 900 });
+        }
+      };
+    }
+
+    const isLiveSql = STATE.data.source_mode === "azure_sql";
+    const jamBtn = document.getElementById("btn-simulate-jam");
+    if (jamBtn) jamBtn.style.display = isLiveSql ? "none" : "inline-flex";
+    document.getElementById("source-tag").textContent =
+      isLiveSql ? "Azure SQL · Live 10s" : (STATE.data.sql_error ? "Simulation (SQL fallback)" : "Simulation · 10s");
+
+    document.getElementById("legend-pill").innerHTML =
+      STATE.data.status_order.map(lbl =>
+        `<span class="leg-item"><span class="leg-dot" style="background:${STATE.data.status_colors[lbl]};"></span>${lbl}</span>`
+      ).join("") +
+      `<span class="leg-item" style="color:var(--ink-secondary);"><span class="leg-dot" style="background:#0071E3;border:1.5px solid #fff;"></span>${busCount} buses</span>`;
+  }
+
+  function sheetDataSig(view) {
+    if (!STATE || !STATE.data) return "";
+    if (view === "trends") {
+      return JSON.stringify({
+        c: (STATE.data.corridors || []).map(x => [x.corridor_id, x.avg_speed_kmh, x.congestion_index]),
+        t: (STATE.data.trends_2h || []).map(x => [x.cairo_time, x.corridor_id, x.avg_speed_kmh, x.congestion_index])
+      });
+    }
+    if (view === "baselines") {
+      return JSON.stringify({
+        sel: STATE.selectedBaselineCorridor,
+        c: (STATE.data.corridors || []).map(x => [x.corridor_id, x.avg_speed_kmh, x.congestion_index]),
+        b: (STATE.data.baselines || []).length,
+        wi: (STATE.data.weather_impact || []).map(x => [x.city, x.weather_condition, x.avg_speed_kmh, x.sample_count])
+      });
+    }
+    if (view === "alerts") {
+      return JSON.stringify({
+        sel: STATE.selectedAlertCorridor,
+        a: (STATE.data.alerts || []).map(x => [x.cairo_time, x.corridor_id, x.current_speed_kmh, x.congestion_index])
+      });
+    }
+    return "";
+  }
+
+  function updateActiveSheetInPlace(view) {
+    const sig = sheetDataSig(view);
+    if (STATE.sheetSigs[view] === sig) return;
+    STATE.sheetSigs[view] = sig;
+    if (view === "trends") {
+      const corrs = STATE.data.corridors || [];
+      const times = [...new Set((STATE.data.trends_2h || []).map(t => t.cairo_time))];
+      if (!times.length || !STATE.charts.speed || !STATE.charts.ci) {
+        destroyCharts();
+        renderTrendsSheet();
+        return;
+      }
+      const byCorr = {};
+      (STATE.data.trends_2h || []).forEach(t => {
+        if (!byCorr[t.display_name]) byCorr[t.display_name] = [];
+        byCorr[t.display_name].push(t);
+      });
+      const palette = ["#0071E3", "#22C55E", "#F97316", "#8B5CF6", "#EAB308", "#06B6D4"];
+      const spDs = Object.entries(byCorr).map(([name, rows], idx) => ({
+        label: name, data: rows.map(r => r.avg_speed_kmh), borderColor: palette[idx % palette.length], borderWidth: 2.2, tension: 0.36, pointRadius: 0
+      }));
+      spDs.push({ label: "15 km/h Gridlock", data: times.map(() => 15), borderColor: "#EF4444", borderWidth: 1.4, borderDash: [5, 5], pointRadius: 0 });
+      STATE.charts.speed.data.labels = times;
+      STATE.charts.speed.data.datasets = spDs;
+      STATE.charts.speed.update("none");
+
+      const ciDs = Object.entries(byCorr).map(([name, rows], idx) => ({
+        label: name, data: rows.map(r => r.congestion_index), borderColor: palette[idx % palette.length], borderWidth: 2.2, tension: 0.36, pointRadius: 0
+      }));
+      ciDs.push({ label: "0.70 Severe", data: times.map(() => 0.70), borderColor: "#EF4444", borderWidth: 1.4, borderDash: [5, 5], pointRadius: 0 });
+      STATE.charts.ci.data.labels = times;
+      STATE.charts.ci.data.datasets = ciDs;
+      STATE.charts.ci.update("none");
+
+      const kpisEl = document.getElementById("tr-kpis");
+      const tbodyEl = document.getElementById("tr-tbody");
+      if (kpisEl && tbodyEl) {
+        const fastest = [...corrs].sort((a, b) => b.avg_speed_kmh - a.avg_speed_kmh)[0];
+        const worst = [...corrs].sort((a, b) => b.congestion_index - a.congestion_index)[0];
+        const sumSpeed = corrs.reduce((s, c) => s + c.avg_speed_kmh, 0);
+        const sumFF = corrs.reduce((s, c) => s + Math.max(1, c.free_flow_speed_kmh), 0);
+        const retention = sumFF ? Math.round((sumSpeed / sumFF) * 100) : 0;
+        let netDelta = 0, deltaCnt = 0;
+        Object.values(byCorr).forEach(rows => {
+          if (rows.length >= 2) { netDelta += (rows[rows.length - 1].avg_speed_kmh - rows[0].avg_speed_kmh); deltaCnt++; }
+        });
+        const avgDelta = deltaCnt ? (netDelta / deltaCnt) : 0;
+        kpisEl.innerHTML =
+          `<div class="sk-card"><div class="sk-k">Fastest Corridor</div><div class="sk-v">${fastest ? fastest.display_name : "--"}</div><div class="sk-s">${fastest ? fastest.avg_speed_kmh.toFixed(1) + " km/h · " + fastest.status_label : ""}</div></div>` +
+          `<div class="sk-card"><div class="sk-k">Most Congested</div><div class="sk-v">${worst ? worst.display_name : "--"}</div><div class="sk-s">${worst ? "CI " + worst.congestion_index.toFixed(2) + " · " + worst.avg_speed_kmh.toFixed(1) + " km/h" : ""}</div></div>` +
+          `<div class="sk-card"><div class="sk-k">Network Retention</div><div class="sk-v">${retention}%</div><div class="sk-s">Avg speed vs combined free-flow</div></div>` +
+          `<div class="sk-card"><div class="sk-k">2-Hour Trend</div><div class="sk-v" style="color:${avgDelta >= 0 ? "#22C55E" : "#EF4444"};">${avgDelta >= 0 ? "+" : ""}${avgDelta.toFixed(1)} km/h</div><div class="sk-s">Mean change over last 2 hours</div></div>`;
+        tbodyEl.innerHTML = [...corrs].sort((a, b) => b.congestion_index - a.congestion_index).map(c => {
+          const ff = Math.max(1, c.free_flow_speed_kmh);
+          const lossKmh = Math.max(0, ff - c.avg_speed_kmh).toFixed(1);
+          const lossPct = Math.max(0, Math.round((1 - c.avg_speed_kmh / ff) * 100));
+          const ttNow = (600 / Math.max(5, c.avg_speed_kmh)).toFixed(1);
+          const ttFF = (600 / ff).toFixed(1);
+          const tRows = byCorr[c.display_name] || [];
+          const minS = tRows.length ? Math.min(...tRows.map(r => r.avg_speed_kmh)).toFixed(1) : c.avg_speed_kmh.toFixed(1);
+          const maxS = tRows.length ? Math.max(...tRows.map(r => r.avg_speed_kmh)).toFixed(1) : c.avg_speed_kmh.toFixed(1);
+          return `<tr><td style="font-weight:600;"><span class="c-dot" style="display:inline-block;margin-right:7px;background:${c.color};"></span>${c.display_name}</td><td><b>${c.avg_speed_kmh.toFixed(1)}</b> km/h</td><td>${ff.toFixed(0)} km/h</td><td style="color:${lossPct > 40 ? "#EF4444" : "var(--ink-secondary)"};">-${lossKmh} km/h (-${lossPct}%)</td><td>${ttNow} min <span style="color:var(--ink-secondary);font-size:11px;">(vs ${ttFF})</span></td><td>${c.congestion_index.toFixed(2)}</td><td>${minS} – ${maxS}</td></tr>`;
+        }).join("");
+      }
+    } else if (view === "baselines") {
+      if (!STATE.charts.hourly || !STATE.charts.weather) { destroyCharts(); renderBaselinesSheet(); return; }
+      const filtered = (STATE.data.baselines || []).filter(b => b.corridor_id === STATE.selectedBaselineCorridor);
+      const hourlyAvgs = Array.from({ length: 24 }, (_, h) => {
+        const rows = filtered.filter(r => r.hour_cairo === h);
+        return rows.length ? +(rows.reduce((s, r) => s + r.baseline_speed_kmh, 0) / rows.length).toFixed(1) : 0;
+      });
+      STATE.charts.hourly.data.datasets[0].data = hourlyAvgs;
+      STATE.charts.hourly.update("none");
+
+      const conds = [...new Set(STATE.data.weather_impact.map(w => w.weather_condition))];
+      STATE.charts.weather.data.labels = conds;
+      STATE.charts.weather.data.datasets[0].data = conds.map(c => STATE.data.weather_impact.find(w => w.city === "Cairo" && w.weather_condition === c)?.avg_speed_kmh || 0);
+      STATE.charts.weather.data.datasets[1].data = conds.map(c => STATE.data.weather_impact.find(w => w.city === "Alexandria" && w.weather_condition === c)?.avg_speed_kmh || 0);
+      STATE.charts.weather.update("none");
+    } else if (view === "alerts") {
+      renderAlertsSheet();
+    }
+  }
+
+  function renderTrendsSheet() {
+    const sheet = document.getElementById("sheet-content");
+    const corrs = STATE.data.corridors || [];
+    const fastest = [...corrs].sort((a, b) => b.avg_speed_kmh - a.avg_speed_kmh)[0];
+    const worst = [...corrs].sort((a, b) => b.congestion_index - a.congestion_index)[0];
+    const sumSpeed = corrs.reduce((s, c) => s + c.avg_speed_kmh, 0);
+    const sumFF = corrs.reduce((s, c) => s + Math.max(1, c.free_flow_speed_kmh), 0);
+    const retention = sumFF ? Math.round((sumSpeed / sumFF) * 100) : 0;
+
+    const times = [...new Set((STATE.data.trends_2h || []).map(t => t.cairo_time))];
+    const byCorr = {};
+    (STATE.data.trends_2h || []).forEach(t => {
+      if (!byCorr[t.display_name]) byCorr[t.display_name] = [];
+      byCorr[t.display_name].push(t);
+    });
+    let netDelta = 0, deltaCnt = 0;
+    Object.values(byCorr).forEach(rows => {
+      if (rows.length >= 2) { netDelta += (rows[rows.length - 1].avg_speed_kmh - rows[0].avg_speed_kmh); deltaCnt++; }
+    });
+    const avgDelta = deltaCnt ? (netDelta / deltaCnt) : 0;
+
+    const perfRows = [...corrs].sort((a, b) => b.congestion_index - a.congestion_index).map(c => {
+      const ff = Math.max(1, c.free_flow_speed_kmh);
+      const lossKmh = Math.max(0, ff - c.avg_speed_kmh).toFixed(1);
+      const lossPct = Math.max(0, Math.round((1 - c.avg_speed_kmh / ff) * 100));
+      const ttNow = (600 / Math.max(5, c.avg_speed_kmh)).toFixed(1);
+      const ttFF = (600 / ff).toFixed(1);
+      const tRows = byCorr[c.display_name] || [];
+      const minS = tRows.length ? Math.min(...tRows.map(r => r.avg_speed_kmh)).toFixed(1) : c.avg_speed_kmh.toFixed(1);
+      const maxS = tRows.length ? Math.max(...tRows.map(r => r.avg_speed_kmh)).toFixed(1) : c.avg_speed_kmh.toFixed(1);
+      return `<tr>
+        <td style="font-weight:600;"><span class="c-dot" style="display:inline-block;margin-right:7px;background:${c.color};"></span>${c.display_name}</td>
+        <td><b>${c.avg_speed_kmh.toFixed(1)}</b> km/h</td>
+        <td>${ff.toFixed(0)} km/h</td>
+        <td style="color:${lossPct > 40 ? "#EF4444" : "var(--ink-secondary)"};">-${lossKmh} km/h (-${lossPct}%)</td>
+        <td>${ttNow} min <span style="color:var(--ink-secondary);font-size:11px;">(vs ${ttFF})</span></td>
+        <td>${c.congestion_index.toFixed(2)}</td>
+        <td>${minS} – ${maxS}</td>
+      </tr>`;
+    }).join("");
+
+    sheet.innerHTML = `
+      <div class="sheet-head">
+        <div>
+          <div class="sheet-title">2-Hour Telemetry · Cairo (12h)</div>
+          <div class="sheet-sub">Live arterial speed, travel-time efficiency, and congestion index across all ${corrs.length} corridors</div>
+        </div>
+      </div>
+      <div class="sheet-kpis" id="tr-kpis">
+        <div class="sk-card"><div class="sk-k">Fastest Corridor</div><div class="sk-v">${fastest ? fastest.display_name : "--"}</div><div class="sk-s">${fastest ? fastest.avg_speed_kmh.toFixed(1) + " km/h · " + fastest.status_label : ""}</div></div>
+        <div class="sk-card"><div class="sk-k">Most Congested</div><div class="sk-v">${worst ? worst.display_name : "--"}</div><div class="sk-s">${worst ? "CI " + worst.congestion_index.toFixed(2) + " · " + worst.avg_speed_kmh.toFixed(1) + " km/h" : ""}</div></div>
+        <div class="sk-card"><div class="sk-k">Network Retention</div><div class="sk-v">${retention}%</div><div class="sk-s">Avg speed vs combined free-flow</div></div>
+        <div class="sk-card"><div class="sk-k">2-Hour Trend</div><div class="sk-v" style="color:${avgDelta >= 0 ? "#22C55E" : "#EF4444"};">${avgDelta >= 0 ? "+" : ""}${avgDelta.toFixed(1)} km/h</div><div class="sk-s">Mean change over last 2 hours</div></div>
+      </div>
+      <div class="grid-2" style="margin-bottom:18px;">
+        <div class="chart-card">
+          <div class="card-title">2-Hour Corridor Speed (km/h)</div>
+          <div class="card-sub">Dashed reference marks the 15 km/h Gridlock threshold</div>
+          <div class="chart-box"><canvas id="chart-speed"></canvas></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-title">2-Hour Congestion Index</div>
+          <div class="card-sub">Heavy (0.50) and Severe (0.70) alert thresholds</div>
+          <div class="chart-box"><canvas id="chart-ci"></canvas></div>
+        </div>
+      </div>
+      <div class="chart-card" style="overflow-x:auto;">
+        <div class="card-title">Corridor Performance Breakdown</div>
+        <div class="card-sub">Speed loss and travel time per 10 km compared against each road's free-flow speed</div>
+        <table class="archive-table">
+          <thead><tr><th>Corridor</th><th>Current</th><th>Free-Flow</th><th>Speed Loss</th><th>Time / 10 km</th><th>CI</th><th>2h Min–Max</th></tr></thead>
+          <tbody id="tr-tbody">${perfRows}</tbody>
+        </table>
+      </div>
+    `;
+
+    const palette = ["#0071E3", "#22C55E", "#F97316", "#8B5CF6", "#EAB308", "#06B6D4"];
+    const textCol = STATE.styleMode === "Daylight 3D" ? "#6E6E73" : "#A1A1AA";
+    const gridCol = STATE.styleMode === "Daylight 3D" ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.07)";
+
+    const speedDatasets = Object.entries(byCorr).map(([name, rows], idx) => ({
+      label: name, data: rows.map(r => r.avg_speed_kmh), borderColor: palette[idx % palette.length], borderWidth: 2.2, tension: 0.36, pointRadius: 0
+    }));
+    speedDatasets.push({ label: "15 km/h Gridlock", data: times.map(() => 15), borderColor: "#EF4444", borderWidth: 1.4, borderDash: [5, 5], pointRadius: 0 });
+
+    if (!times.length) {
+      const emptyMsg = '<div style="height:100%;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--ink-secondary);font-size:12.5px;padding:18px;">No streaming telemetry in the last 2 hours — start the producer &amp; Stream Analytics job to populate live curves.</div>';
+      document.getElementById("chart-speed").parentElement.innerHTML = emptyMsg;
+      document.getElementById("chart-ci").parentElement.innerHTML = emptyMsg;
+    } else {
+      STATE.charts.speed = new Chart(document.getElementById("chart-speed"), {
+        type: "line",
+        data: { labels: times, datasets: speedDatasets },
+        options: {
+          responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+          plugins: { legend: { position: "bottom", labels: { color: textCol, boxWidth: 10, font: { size: 11 } } } },
+          scales: { x: { grid: { color: gridCol }, ticks: { color: textCol, maxTicksLimit: 7 } }, y: { grid: { color: gridCol }, ticks: { color: textCol }, suggestedMin: 0, suggestedMax: 85 } }
+        }
+      });
+
+      const ciDatasets = Object.entries(byCorr).map(([name, rows], idx) => ({
+        label: name, data: rows.map(r => r.congestion_index), borderColor: palette[idx % palette.length], borderWidth: 2.2, tension: 0.36, pointRadius: 0
+      }));
+      ciDatasets.push({ label: "0.70 Severe", data: times.map(() => 0.70), borderColor: "#EF4444", borderWidth: 1.4, borderDash: [5, 5], pointRadius: 0 });
+
+      activeCharts.push(STATE.charts.speed);
+      STATE.charts.ci = new Chart(document.getElementById("chart-ci"), {
+        type: "line",
+        data: { labels: times, datasets: ciDatasets },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: { duration: 350 }, interaction: { mode: "index", intersect: false },
+          plugins: { legend: { position: "bottom", labels: { color: textCol, boxWidth: 10, font: { size: 11 } } } },
+          scales: { x: { grid: { color: gridCol }, ticks: { color: textCol, maxTicksLimit: 7 } }, y: { grid: { color: gridCol }, ticks: { color: textCol }, suggestedMin: 0 } }
+        }
+      });
+      activeCharts.push(STATE.charts.ci);
+    }
+  }
+
+  function cellColor(ci) {
+    if (ci >= 0.70) return "#EF4444";
+    if (ci >= 0.50) return "#F97316";
+    if (ci >= 0.30) return "#EAB308";
+    return "#22C55E";
+  }
+
+  function hr12Label(h) {
+    const ampm = h < 12 ? "AM" : "PM";
+    return (h % 12 || 12) + " " + ampm;
+  }
+
+  function renderBaselinesSheet() {
+    const sheet = document.getElementById("sheet-content");
+    const opts = STATE.data.corridors.map(c =>
+      `<option value="${c.corridor_id}" ${c.corridor_id === STATE.selectedBaselineCorridor ? "selected" : ""}>${c.display_name} (${c.city})</option>`
+    ).join("");
+
+    const filtered = (STATE.data.baselines || []).filter(b => b.corridor_id === STATE.selectedBaselineCorridor);
+    const curCorr = (STATE.data.corridors || []).find(c => c.corridor_id === STATE.selectedBaselineCorridor);
+    const nowC = cairoNow(), curDow = nowC.getUTCDay() + 1, curHr = nowC.getUTCHours();
+    const curBl = filtered.find(r => r.day_of_week === curDow && r.hour_cairo === curHr);
+    const blSpeed = curBl ? curBl.baseline_speed_kmh : null;
+    const vsPct = (curCorr && blSpeed) ? Math.round(((curCorr.avg_speed_kmh - blSpeed) / blSpeed) * 100) : null;
+    const peakRec = filtered.length ? [...filtered].sort((a, b) => b.baseline_congestion_index - a.baseline_congestion_index)[0] : null;
+    const bestRec = filtered.length ? [...filtered].sort((a, b) => b.baseline_speed_kmh - a.baseline_speed_kmh)[0] : null;
+
+    sheet.innerHTML = `
+      <div class="sheet-head">
+        <div>
+          <div class="sheet-title">7-Day Baselines &amp; Weather Impact</div>
+          <div class="sheet-sub">Comparing live speed against the 7-day normal profile for ${curCorr ? curCorr.display_name : "corridor"}</div>
+        </div>
+        <select class="select-pill" id="baseline-corr-select">${opts}</select>
+      </div>
+      <div class="sheet-kpis">
+        <div class="sk-card"><div class="sk-k">Live Speed Now</div><div class="sk-v">${curCorr ? curCorr.avg_speed_kmh.toFixed(1) + " km/h" : "--"}</div><div class="sk-s">${curCorr ? curCorr.status_label + " · CI " + curCorr.congestion_index.toFixed(2) : ""}</div></div>
+        <div class="sk-card"><div class="sk-k">Normal for ${hr12Label(curHr)}</div><div class="sk-v">${blSpeed != null ? blSpeed.toFixed(1) + " km/h" : "--"}</div><div class="sk-s">${vsPct != null ? (vsPct >= 0 ? "+" + vsPct + "% faster than usual" : vsPct + "% slower than usual") : "No baseline yet"}</div></div>
+        <div class="sk-card"><div class="sk-k">Peak Rush Hour</div><div class="sk-v">${peakRec ? hr12Label(peakRec.hour_cairo) : "--"}</div><div class="sk-s">${peakRec ? "Usual CI " + peakRec.baseline_congestion_index.toFixed(2) : ""}</div></div>
+        <div class="sk-card"><div class="sk-k">Best Travel Hour</div><div class="sk-v">${bestRec ? hr12Label(bestRec.hour_cairo) : "--"}</div><div class="sk-s">${bestRec ? "Avg " + bestRec.baseline_speed_kmh.toFixed(1) + " km/h" : ""}</div></div>
+      </div>
+      <div class="grid-2" style="margin-bottom:18px;">
+        <div class="chart-card">
+          <div class="card-title">7-Day × 24-Hour Congestion Matrix (Cairo Time)</div>
+          <div class="card-sub">Outlined cell marks current Cairo day &amp; hour (${hr12Label(curHr)})</div>
+          <div class="matrix-wrap" id="matrix-wrap"></div>
+        </div>
+        <div class="chart-card">
+          <div class="card-title">24-Hour Average Speed (km/h)</div>
+          <div class="card-sub">Typical diurnal speed curve in Cairo 12-hour time</div>
+          <div class="chart-box" style="height:220px;"><canvas id="chart-hourly"></canvas></div>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="card-title">Weather Impact: Clear vs. Rain / High Wind</div>
+        <div class="card-sub">Average speed &amp; sample count comparison between Cairo and Alexandria</div>
+        <div class="chart-box" style="height:220px;"><canvas id="chart-weather"></canvas></div>
+      </div>
+    `;
+
+    document.getElementById("baseline-corr-select").addEventListener("change", (e) => {
+      STATE.selectedBaselineCorridor = e.target.value;
+      destroyCharts();
+      renderBaselinesSheet();
+    });
+
+    const days = [[1,"Sun"],[2,"Mon"],[3,"Tue"],[4,"Wed"],[5,"Thu"],[6,"Fri"],[7,"Sat"]];
+    let matrixHtml = "";
+    days.forEach(([dNum, dLabel]) => {
+      let cells = "";
+      for (let h = 0; h < 24; h++) {
+        const rec = filtered.find(r => r.day_of_week === dNum && r.hour_cairo === h);
+        const isNow = (dNum === curDow && h === curHr) ? " now" : "";
+        if (!rec) {
+          cells += `<div class="matrix-cell${isNow}" style="background:rgba(120,120,128,0.16);opacity:1;" title="${dLabel} ${hr12Label(h)} · No baseline recorded yet"></div>`;
+        } else {
+          const ci = rec.baseline_congestion_index;
+          cells += `<div class="matrix-cell${isNow}" style="background:${cellColor(ci)};opacity:0.88;" title="${dLabel} ${hr12Label(h)} · CI ${ci}"></div>`;
+        }
+      }
+      matrixHtml += `<div class="matrix-row"><span class="matrix-day">${dLabel}</span>${cells}</div>`;
+    });
+    const short12 = h => (h === 0 ? "12a" : h === 6 ? "6a" : h === 12 ? "12p" : h === 18 ? "6p" : "");
+    let hourLabels = "<span></span>";
+    for (let h = 0; h < 24; h++) hourLabels += `<span style="text-align:center;">${short12(h)}</span>`;
+    document.getElementById("matrix-wrap").innerHTML = matrixHtml + `<div class="matrix-hours">${hourLabels}</div>`;
+
+    const textCol = STATE.styleMode === "Daylight 3D" ? "#6E6E73" : "#A1A1AA";
+    const gridCol = STATE.styleMode === "Daylight 3D" ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.07)";
+    const hourlyAvgs = Array.from({ length: 24 }, (_, h) => {
+      const rows = filtered.filter(r => r.hour_cairo === h);
+      return rows.length ? +(rows.reduce((s, r) => s + r.baseline_speed_kmh, 0) / rows.length).toFixed(1) : 0;
+    });
+
+    STATE.charts.hourly = new Chart(document.getElementById("chart-hourly"), {
+      type: "bar",
+      data: { labels: Array.from({ length: 24 }, (_, h) => hr12Label(h)), datasets: [{ label: "Avg speed (km/h)", data: hourlyAvgs, backgroundColor: "#0071E3", borderRadius: 4 }] },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: { duration: 350 }, plugins: { legend: { display: false } },
+        scales: { x: { grid: { display: false }, ticks: { color: textCol, maxTicksLimit: 8 } }, y: { grid: { color: gridCol }, ticks: { color: textCol }, suggestedMin: 0 } }
+      }
+    });
+    activeCharts.push(STATE.charts.hourly);
+
+    const conds = [...new Set(STATE.data.weather_impact.map(w => w.weather_condition))];
+    const cairoVals = conds.map(c => STATE.data.weather_impact.find(w => w.city === "Cairo" && w.weather_condition === c)?.avg_speed_kmh || 0);
+    const alexVals = conds.map(c => STATE.data.weather_impact.find(w => w.city === "Alexandria" && w.weather_condition === c)?.avg_speed_kmh || 0);
+
+    STATE.charts.weather = new Chart(document.getElementById("chart-weather"), {
+      type: "bar",
+      data: {
+        labels: conds,
+        datasets: [
+          { label: "Cairo", data: cairoVals, backgroundColor: "#0071E3", borderRadius: 6 },
+          { label: "Alexandria", data: alexVals, backgroundColor: "#22C55E", borderRadius: 6 }
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, animation: { duration: 350 },
+        plugins: { legend: { position: "top", align: "end", labels: { color: textCol, boxWidth: 10 } } },
+        scales: { x: { grid: { display: false }, ticks: { color: textCol } }, y: { grid: { color: gridCol }, ticks: { color: textCol }, suggestedMin: 0, suggestedMax: 60 } }
+      }
+    });
+    activeCharts.push(STATE.charts.weather);
+  }
+
+  function renderAlertsSheet() {
+    const sheet = document.getElementById("sheet-content");
+    const allAlerts = STATE.data.alerts || [];
+    const filterCid = STATE.selectedAlertCorridor || "all";
+    const filtered = filterCid === "all" ? allAlerts : allAlerts.filter(a => a.corridor_id === filterCid);
+    const gridlockCnt = allAlerts.filter(a => a.current_speed_kmh < 15).length;
+    const highCiCnt = allAlerts.filter(a => a.congestion_index > 0.70).length;
+    const countsByCid = {};
+    allAlerts.forEach(a => { countsByCid[a.display_name] = (countsByCid[a.display_name] || 0) + 1; });
+    const topHotspot = Object.entries(countsByCid).sort((a, b) => b[1] - a[1])[0];
+
+    const opts = `<option value="all" ${filterCid === "all" ? "selected" : ""}>All Corridors (${allAlerts.length})</option>` +
+      (STATE.data.corridors || []).map(c => `<option value="${c.corridor_id}" ${filterCid === c.corridor_id ? "selected" : ""}>${c.display_name}</option>`).join("");
+
+    const feedHtml = filtered.length ? filtered.slice(0, 8).map(a => `
+      <div class="feed-card ${a.current_speed_kmh < 15 ? "gridlock" : ""}" data-cid="${a.corridor_id}">
+        <div>
+          <div style="font-size:13.5px;font-weight:600;">${a.display_name} · ${a.alert_type}</div>
+          <div style="font-size:11.5px;color:var(--ink-secondary);margin-top:2px;font-variant-numeric:tabular-nums;">
+            ${a.cairo_date_time} Cairo · ${a.current_speed_kmh} km/h · CI ${a.congestion_index}
+          </div>
+        </div>
+        <span class="sev-pill">${a.severity}</span>
+      </div>
+    `).join("") : `<div class="chart-card" style="color:var(--ink-secondary);font-size:13px;">No alerts matching this filter.</div>`;
+
+    const rowsHtml = filtered.length ? filtered.map(a => `
+      <tr>
+        <td>${a.cairo_time}</td>
+        <td style="font-weight:500;">${a.display_name}</td>
+        <td>${a.city}</td>
+        <td>${a.alert_type}</td>
+        <td>${a.current_speed_kmh} km/h</td>
+        <td>${a.congestion_index}</td>
+        <td><span class="sev-pill">${a.severity}</span></td>
+      </tr>
+    `).join("") : `<tr><td colspan="7" style="color:var(--ink-secondary);text-align:center;padding:18px;">No archived alerts yet.</td></tr>`;
+
+    sheet.innerHTML = `
+      <div class="sheet-head">
+        <div>
+          <div class="sheet-title">Alert Center</div>
+          <div class="sheet-sub">${allAlerts.length} anomaly events archived from Azure Stream Analytics</div>
+        </div>
+        <div class="sheet-tools">
+          <select class="select-pill" id="alert-corr-filter">${opts}</select>
+        </div>
+      </div>
+      <div class="sheet-kpis">
+        <div class="sk-card"><div class="sk-k">Total Archived</div><div class="sk-v">${allAlerts.length}</div><div class="sk-s">Latest 50 events</div></div>
+        <div class="sk-card"><div class="sk-k">Gridlock (&lt;15 km/h)</div><div class="sk-v" style="color:#EF4444;">${gridlockCnt}</div><div class="sk-s">Low-speed critical alerts</div></div>
+        <div class="sk-card"><div class="sk-k">High Congestion</div><div class="sk-v">${highCiCnt}</div><div class="sk-s">CI &gt; 0.70 events</div></div>
+        <div class="sk-card"><div class="sk-k">Top Hotspot</div><div class="sk-v">${topHotspot ? topHotspot[0] : "None"}</div><div class="sk-s">${topHotspot ? topHotspot[1] + " alerts" : "No incidents"}</div></div>
+      </div>
+      <div class="alert-split">
+        <div>
+          <div class="card-title" style="margin-bottom:10px;">Live Incident Feed</div>
+          ${feedHtml}
+        </div>
+        <div class="chart-card" style="overflow-x:auto;">
+          <div class="card-title" style="margin-bottom:8px;">Alert Archive (dbo.traffic_alerts)</div>
+          <table class="archive-table">
+            <thead><tr><th>Cairo Time</th><th>Corridor</th><th>City</th><th>Type</th><th>Speed</th><th>CI</th><th>Severity</th></tr></thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    document.getElementById("alert-corr-filter").addEventListener("change", (e) => {
+      STATE.selectedAlertCorridor = e.target.value;
+      renderAlertsSheet();
+    });
+
+    sheet.querySelectorAll(".feed-card").forEach(el => {
+      el.addEventListener("click", () => {
+        const c = STATE.data.corridors.find(x => x.corridor_id === el.dataset.cid);
+        if (c) {
+          setActiveView("map");
+          map.flyTo({ center: corridorAnchor(c), zoom: 13.0, duration: 900 });
+        }
+      });
+    });
+  }
+
+  function setActiveView(view) {
+    STATE.view = view;
+    document.querySelectorAll(".seg-btn").forEach(b => b.classList.toggle("active", b.dataset.view === view));
+    const backdrop = document.getElementById("sheet-backdrop");
+    destroyCharts();
+    if (view === "map") {
+      backdrop.classList.remove("open");
+    } else {
+      backdrop.classList.add("open");
+      const sh = document.querySelector("#sheet-backdrop .sheet");
+      if (sh) sh.scrollTop = 0;
+      if (view === "trends") renderTrendsSheet();
+      if (view === "baselines") renderBaselinesSheet();
+      if (view === "alerts") renderAlertsSheet();
+      STATE.sheetSigs[view] = sheetDataSig(view);
+    }
+  }
+
+  function makeBus(v, i, corridors, metrics, isSql) {
+    const corr = (corridors || []).find(c => c.corridor_id === v.corridor_id);
+    const m = (metrics && metrics[v.corridor_id]) || computePolylineMetrics(corr && corr.polyline);
+    let distM = ((i * 0.17 + 0.1) % 1.0) * m.totalM;
+    let dir = i % 2 === 0 ? 1 : -1;
+    if (isSql) {
+      if (typeof v.route_progress === "number" && Number.isFinite(v.route_progress)) {
+        distM = Math.max(0, Math.min(1, v.route_progress)) * m.totalM;
+      } else {
+        distM = snapToCorridor(v.corridor_id, v.lon, v.lat, corridors, metrics).distM;
+      }
+      if (corr && corr.polyline && typeof v.heading_deg === "number") {
+        const pt = samplePolylineAtMeters(corr.polyline, m, distM);
+        const diff = Math.abs((((v.heading_deg - pt.heading) % 360) + 540) % 360 - 180);
+        dir = diff > 90 ? -1 : 1;
+      }
+    }
+    const spd = Math.max(10, Math.min(80, Number(v.speed_kmh) || 35));
+    return {
+      vehicle_id: v.vehicle_id, corridor_id: v.corridor_id, corridor_name: v.corridor_name || v.corridor_id,
+      distM, dir, speed_kmh: spd, dispSpeed: spd, cairo_time: v.cairo_time || ""
+    };
+  }
+
+  function initApp(payload) {
+    const initMetrics = Object.fromEntries(payload.corridors.map(c => [c.corridor_id, computePolylineMetrics(c.polyline)]));
+    const isSql = payload.source_mode === "azure_sql";
+    STATE = {
+      data: payload,
+      lastSourceMode: payload.source_mode,
+      activeMode: isSql ? "sql" : "mock",
+      worldMode: true,
+      userInteracting: false,
+      view: "map",
+      styleMode: payload.default_style || "Daylight 3D",
+      camera: "Cairo",
+      pitch3d: true,
+      jamSimulated: false,
+      selectedBaselineCorridor: payload.corridors[0] ? payload.corridors[0].corridor_id : "ring_road",
+      selectedAlertCorridor: "all",
+      charts: { speed: null, ci: null, hourly: null, weather: null },
+      sheetSigs: { trends: "", baselines: "", alerts: "" },
+      polyMetrics: initMetrics,
+      busProgress: (payload.vehicles || []).map((v, i) => makeBus(v, i, payload.corridors, initMetrics, isSql))
+    };
+
+    try {
+      if (maplibregl.setRTLTextPlugin) {
+        maplibregl.setRTLTextPlugin(RTL_PLUGIN_URL, true);
+      }
+    } catch (e) {}
+
+    document.body.classList.add("world-active");
+    map = new maplibregl.Map({
+      container: "map",
+      style: getGlobeStyle(),
+      center: [24, 24],
+      zoom: 1.85,
+      pitch: 12,
+      bearing: 0,
+      maxPitch: 65,
+      dragRotate: true,
+      pitchWithRotate: true,
+      touchZoomRotate: true,
+      touchPitch: true,
+      antialias: true
+    });
+    map.getCanvas().addEventListener("contextmenu", e => e.preventDefault());
+    try { map.scrollZoom.setWheelZoomRate(1 / 450); } catch (e) {}
+
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), "bottom-right");
+    popup = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14 });
+
+    map.on("load", () => {
+      addWorldLayers();
+      startGlobeSpin();
+    });
+    map.on("style.load", () => {
+      if (STATE.worldMode) addWorldLayers();
+      else addTelemetryLayers();
+    });
+    map.on("styledata", () => {
+      if (!map || !map.isStyleLoaded()) return;
+      if (STATE.worldMode) addWorldLayers();
+      else addTelemetryLayers();
+    });
+    map.on("idle", () => {
+      if (STATE.worldMode) addWorldLayers();
+      else addTelemetryLayers();
+    });
+
+    map.on("mousedown", () => { STATE.userInteracting = true; stopGlobeSpin(); });
+    map.on("touchstart", () => { STATE.userInteracting = true; stopGlobeSpin(); });
+    ["dragstart", "rotatestart", "pitchstart", "zoomstart"].forEach(ev => map.on(ev, () => { V3.interacting = true; }));
+    ["dragend", "rotateend", "pitchend", "zoomend"].forEach(ev => map.on(ev, () => { V3.interacting = false; }));
+
+    map.on("click", "world-hubs-layer", (e) => {
+      const id = e.features[0].properties.id;
+      if (id === "egypt") enterEgyptCommand();
+      else selectWorldHub(id);
+    });
+    map.on("mouseenter", "world-hubs-layer", () => { map.getCanvas().style.cursor = "pointer"; });
+    map.on("mouseleave", "world-hubs-layer", () => { map.getCanvas().style.cursor = ""; });
+
+    map.on("mouseenter", "buses-layer", showBusPopup);
+    map.on("mouseleave", "buses-layer", hidePopup);
+    map.on("mouseenter", "corridors-node-circle", showCorridorPopup);
+    map.on("mouseleave", "corridors-node-circle", hidePopup);
+    map.on("mouseenter", "corridors-core", showCorridorPopup);
+    map.on("mouseleave", "corridors-core", hidePopup);
+
+    document.getElementById("btn-enter-hub").addEventListener("click", enterEgyptCommand);
+    document.querySelectorAll(".hub-pill-btn").forEach(btn => {
+      btn.addEventListener("click", () => selectWorldHub(btn.dataset.hub));
+    });
+    document.getElementById("btn-globe").addEventListener("click", returnToGlobe);
+
+    setInterval(() => {
+      if (STATE.data.source_mode === "mock" && !V3.smooth) {
+        const cairoNow = new Date(Date.now() + 2 * 3600 * 1000);
+        const ts = cairoNow.toISOString().slice(11, 19) + " Cairo";
+        STATE.busProgress.forEach(b => {
+          b.t += b.dir * 0.008;
+          if (b.t >= 1) { b.t = 1; b.dir = -1; }
+          if (b.t <= 0) { b.t = 0; b.dir = 1; }
+          b.cairo_time = ts;
+        });
+        const src = map.getSource("buses");
+        if (src) src.setData(buildBusesGeoJSON());
+        document.getElementById("insp-clock").textContent = cairoNow.toISOString().slice(11, 19) + " UTC+2 · 18 buses";
+      }
+    }, 2500);
+
+    document.querySelectorAll(".seg-btn").forEach(btn => btn.addEventListener("click", () => setActiveView(btn.dataset.view)));
+    document.getElementById("sheet-backdrop").addEventListener("click", (e) => { if (e.target.id === "sheet-backdrop") setActiveView("map"); });
+
+    document.querySelectorAll("[data-cam]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        STATE.camera = btn.dataset.cam;
+        document.querySelectorAll("[data-cam]").forEach(b => b.classList.toggle("active", b === btn));
+        const cam = STATE.data.cameras[STATE.camera];
+        setActiveView("map");
+        map.flyTo({ center: [cam.longitude, cam.latitude], zoom: cam.zoom, pitch: STATE.pitch3d ? 48 : 0, duration: 950 });
+      });
+    });
+
+    document.querySelectorAll("[data-style]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        STATE.styleMode = btn.dataset.style;
+        document.querySelectorAll("[data-style]").forEach(b => b.classList.toggle("active", b === btn));
+        document.body.classList.toggle("dark-glass", STATE.styleMode !== "Daylight 3D");
+        map.setStyle(getStyleConfig(STATE.styleMode), { diff: false });
+        if (STATE.view !== "map") setActiveView(STATE.view);
+      });
+    });
+
+    document.getElementById("btn-pitch").addEventListener("click", (e) => {
+      STATE.pitch3d = !STATE.pitch3d;
+      e.target.classList.toggle("active", STATE.pitch3d);
+      map.easeTo({ pitch: STATE.pitch3d ? 48 : 0, duration: 500 });
+    });
+
+    document.getElementById("btn-simulate-jam").addEventListener("click", (e) => {
+      STATE.jamSimulated = !STATE.jamSimulated;
+      e.target.classList.toggle("active", STATE.jamSimulated);
+      const ring = STATE.data.corridors.find(c => c.corridor_id === "ring_road");
+      if (ring) {
+        if (STATE.jamSimulated) {
+          ring._orig = { speed: ring.avg_speed_kmh, ci: ring.congestion_index, status: ring.status_label, color: ring.color };
+          ring.avg_speed_kmh = 9.4;
+          ring.congestion_index = 2.15;
+          ring.status_label = "Gridlock";
+          ring.color = "#991B1B";
+          const now = new Date(Date.now() + 2 * 3600 * 1000);
+          STATE.data.alerts.unshift({
+            cairo_time: formatCairo12h(now, true), cairo_date_time: "Just now",
+            corridor_id: "ring_road", display_name: "Ring Road", city: "Cairo",
+            alert_type: "Low Speed", congestion_index: 2.15, current_speed_kmh: 9.4, severity: "CRITICAL"
+          });
+        } else if (ring._orig) {
+          ring.avg_speed_kmh = ring._orig.speed;
+          ring.congestion_index = ring._orig.ci;
+          ring.status_label = ring._orig.status;
+          ring.color = ring._orig.color;
+        }
+        const cairoCorrs = STATE.data.corridors.filter(c => c.city === "Cairo");
+        STATE.data.kpis.cairo_avg_speed = +(cairoCorrs.reduce((s, c) => s + c.avg_speed_kmh, 0) / cairoCorrs.length).toFixed(1);
+        const lSrc = map.getSource("corridor-lines");
+        const nSrc = map.getSource("corridor-nodes");
+        if (lSrc) lSrc.setData(buildCorridorLinesGeoJSON());
+        if (nSrc) nSrc.setData(buildCorridorNodesGeoJSON());
+        renderInspector();
+        if (STATE.view !== "map") setActiveView(STATE.view);
+      }
+    });
+
+    renderInspector();
+  }
+
+  // ====================================================================
+  // V3 FEATURES: smooth buses, flowing congestion, explain, replay, tour,
+  // presentation mode, Azure health, mobile inspector sheet
+  // ====================================================================
+  const V3 = {
+    smooth: false, last: 0, busAcc: 0, flowAcc: 0, flowX: {}, frames: [],
+    replaying: false, playTimer: null, worstId: null, worstColor: null,
+    exCid: null, tour: null, presenting: false, prevPresent: false, healthOpen: false
+  };
+  const IC = {
+    play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>',
+    pause: '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>',
+    next: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 5.5v13l9-6.5zM17 5h2v14h-2z"/></svg>',
+    prev: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18 5.5v13L9 12zM5 5h2v14H5z"/></svg>',
+    tour: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-8 18-2-8z"/></svg>',
+    present: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 21h8M12 16v5"/></svg>'
+  };
+
+  function v3Corridors() {
+    if (!V3.replaying) return STATE.data.corridors;
+    const fr = V3.frames[V3.replayIdx];
+    if (!fr) return STATE.data.corridors;
+    return STATE.data.corridors.map(c => {
+      const r = fr.byCid[c.corridor_id];
+      const speed = r ? r.speed : c.avg_speed_kmh, ci = r ? r.ci : c.congestion_index;
+      const label = statusFromCI(speed, ci);
+      return Object.assign({}, c, {
+        avg_speed_kmh: speed, congestion_index: ci, status_label: label,
+        color: STATE.data.status_colors[label] || c.color, cairo_time: fr.time + " Cairo"
+      });
+    });
+  }
+  function statusFromCI(speed, ci) {
+    if (speed < 15) return "Gridlock";
+    if (ci > 0.70) return "Severe";
+    if (ci >= 0.50) return "Heavy";
+    if (ci >= 0.30) return "Moderate";
+    return "Free Flow";
+  }
+  function cairoNow() { return new Date(Date.now() + 2 * 3600 * 1000); }
+  function refreshCorridorSources() {
+    const l = map.getSource("corridor-lines"), n = map.getSource("corridor-nodes");
+    if (l) l.setData(buildCorridorLinesGeoJSON());
+    if (n) n.setData(buildCorridorNodesGeoJSON());
+  }
+
+  // ---------- flowing congestion + worst-point pulse + smooth buses ----------
+  function flowGradient(p) {
+    const n = 40, st = ["interpolate", ["linear"], ["line-progress"]];
+    for (let i = 0; i < n; i++) {
+      const x = i / (n - 1), f = Math.max(0, 1 - Math.abs(x - p) / 0.12);
+      st.push(x, "rgba(255,255,255," + (f * f * 0.92).toFixed(3) + ")");
+    }
+    return st;
+  }
+  function ensureFlowLayers() {
+    if (!map.getLayer("corridors-core")) return false;
+    const before = map.getLayer("corridors-node-circle") ? "corridors-node-circle" : undefined;
+    try {
+      STATE.data.corridors.forEach(c => {
+        const sid = "flow-src-" + c.corridor_id, lid = "flow-" + c.corridor_id;
+        if (!map.getSource(sid)) map.addSource(sid, { type: "geojson", lineMetrics: true,
+          data: { type: "Feature", geometry: { type: "LineString", coordinates: c.polyline }, properties: {} } });
+        if (!map.getLayer(lid)) map.addLayer({ id: lid, type: "line", source: sid,
+          layout: { "line-cap": "round", "line-join": "round", visibility: V3.replaying ? "none" : "visible" },
+          paint: { "line-width": 4.8, "line-gradient": flowGradient(0.4) } }, before);
+      });
+      if (!map.getSource("worst-pt")) map.addSource("worst-pt", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+      ["a", "b"].forEach(k => {
+        if (!map.getLayer("worst-ring-" + k)) map.addLayer({ id: "worst-ring-" + k, type: "circle", source: "worst-pt",
+          paint: { "circle-radius": 10, "circle-color": "#FF3B30", "circle-opacity": 0, "circle-stroke-width": 1.6, "circle-stroke-color": "#FF3B30", "circle-stroke-opacity": 0, "circle-pitch-alignment": "map" } }, before);
+      });
+    } catch (e) { return false; }
+    return true;
+  }
+  function v3Frame(now) {
+    requestAnimationFrame(v3Frame);
+    if (!map || !STATE || STATE.worldMode || document.hidden) { V3.last = now; return; }
+    const dt = Math.min(0.1, (now - (V3.last || now)) / 1000);
+    V3.last = now;
+    V3.smooth = true;
+
+    if (!V3.replaying && !V3.interacting) {
+      const ease = Math.min(1, dt / 3.0);
+      (STATE.busProgress || []).forEach(b => {
+        const m = STATE.polyMetrics && STATE.polyMetrics[b.corridor_id];
+        const maxM = m ? m.totalM : 10000;
+        const targetSpd = Math.max(10, Math.min(80, Number(b.speed_kmh) || 35));
+        b.dispSpeed = (b.dispSpeed || targetSpd) + (targetSpd - (b.dispSpeed || targetSpd)) * ease;
+        const mps = Math.max(3, b.dispSpeed / 3.6);
+        b.distM += b.dir * mps * dt;
+        if (b.distM >= maxM) { b.distM = maxM; b.dir = -1; }
+        if (b.distM <= 0) { b.distM = 0; b.dir = 1; }
+      });
+      V3.busAcc += dt;
+      if (V3.busAcc >= 1 / 24) {
+        V3.busAcc = 0;
+        const src = map.getSource("buses");
+        if (src) src.setData(buildBusesGeoJSON());
+      }
+    }
+
+    if (V3.interacting) return;
+    V3.flowAcc += dt;
+    if (V3.flowAcc >= 1 / 30) {
+      const step = V3.flowAcc; V3.flowAcc = 0;
+      if (!ensureFlowLayers()) return;
+      const cs = v3Corridors();
+      cs.forEach(c => {
+        const lid = "flow-" + c.corridor_id;
+        if (!map.getLayer(lid) || V3.replaying) return;
+        const rate = 0.045 + 0.2 * Math.min(1.4, c.avg_speed_kmh / Math.max(20, c.free_flow_speed_kmh));
+        V3.flowX[lid] = ((V3.flowX[lid] || Math.random() * 1.3) + rate * step) % 1.3;
+        map.setPaintProperty(lid, "line-gradient", flowGradient(V3.flowX[lid] - 0.15));
+      });
+      // pulse on worst corridor
+      let worst = cs[0];
+      cs.forEach(c => { if (c.congestion_index > worst.congestion_index) worst = c; });
+      if (worst && (V3.worstId !== worst.corridor_id || V3.worstColor !== worst.color)) {
+        V3.worstId = worst.corridor_id; V3.worstColor = worst.color;
+        const s = map.getSource("worst-pt");
+        if (s) s.setData({ type: "FeatureCollection", features: [{ type: "Feature", geometry: { type: "Point", coordinates: corridorAnchor(worst) }, properties: {} }] });
+        ["a", "b"].forEach(k => {
+          map.setPaintProperty("worst-ring-" + k, "circle-color", worst.color);
+          map.setPaintProperty("worst-ring-" + k, "circle-stroke-color", worst.color);
+        });
+      }
+      const sev = worst ? Math.min(1, 0.35 + worst.congestion_index / 1.6) : 0.4;
+      [["a", 0], ["b", 0.5]].forEach(([k, off]) => {
+        const ph = ((now / 2000) + off) % 1, e = 1 - Math.pow(1 - ph, 2.2);
+        if (!map.getLayer("worst-ring-" + k)) return;
+        map.setPaintProperty("worst-ring-" + k, "circle-radius", 9 + 34 * e);
+        map.setPaintProperty("worst-ring-" + k, "circle-opacity", 0.26 * sev * (1 - e));
+        map.setPaintProperty("worst-ring-" + k, "circle-stroke-opacity", 0.85 * sev * (1 - e));
+      });
+    }
+  }
+
+  // ---------- explain card ----------
+  function explain(c) {
+    const now = cairoNow(), h = now.getUTCHours(), dow = now.getUTCDay() + 1;
+    const pct = Math.round(100 * c.avg_speed_kmh / Math.max(1, c.free_flow_speed_kmh));
+    const isRush = ((h >= 7 && h <= 10) || (h >= 15 && h <= 19)) && dow !== 6;
+    const bl = STATE.data.baselines.find(b => b.corridor_id === c.corridor_id && b.day_of_week === dow && b.hour_cairo === h);
+    const bci = bl ? bl.baseline_congestion_index : null;
+    const delta = bci == null ? 0 : c.congestion_index - bci;
+    const wx = STATE.data.weather.find(w => w.city === c.city);
+    const rainCodes = [51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99];
+    const rain = wx && (wx.precipitation_mm >= 0.2 || rainCodes.includes(wx.weather_code));
+    const windy = wx && wx.wind_speed_kmh >= 35;
+    const cond = rain ? "Rain / Wet Road" : windy ? "High Wind / Dust" : "Clear / Dry";
+    const wiClear = STATE.data.weather_impact.find(r => r.city === c.city && (r.weather_condition || "").toLowerCase().includes("clear"));
+    const wiNow = STATE.data.weather_impact.find(r => r.city === c.city && r.weather_condition === cond);
+    const pen = wiClear && wiNow && cond !== "Clear / Dry" ? Math.max(0, Math.round((1 - wiNow.avg_speed_kmh / wiClear.avg_speed_kmh) * 100)) : 0;
+    const wxBad = cond !== "Clear / Dry";
+    const al = STATE.data.alerts.filter(a => a.corridor_id === c.corridor_id);
+    const factors = [
+      { k: "Rush hour", on: isRush, w: isRush ? 0.5 + Math.min(0.4, (bci || 0) / 4) : 0.05,
+        d: isRush ? String(h).padStart(2, "0") + ":00 peak window" + (bci != null ? " · usual CI " + bci.toFixed(2) : "") : "Off-peak right now" },
+      { k: "Weather", on: wxBad, w: wxBad ? Math.min(0.9, 0.25 + pen / 100) : 0.04,
+        d: wx ? (wxBad ? cond.split(" / ")[0] + " in " + c.city + (pen ? " · typically −" + pen + "% speed" : "") : "Clear in " + c.city + " · " + wx.temperature_c + "°C") : "No weather data" },
+      { k: "Incident", on: al.length > 0, w: al.length ? 0.85 : 0.03,
+        d: al.length ? al[0].alert_type + " · " + al[0].cairo_time + (al.length > 1 ? " (+" + (al.length - 1) + " earlier)" : "") : "No active alerts" },
+      { k: "Vs. usual", on: delta > 0.15, w: Math.min(1, Math.abs(delta) / 1.5) || 0.04,
+        d: bci == null ? "No baseline for this hour" : (delta >= 0 ? "+" : "−") + Math.abs(delta).toFixed(2) + " CI vs typical (" + bci.toFixed(2) + ")" }
+    ];
+    const drivers = [];
+    if (factors[0].on) drivers.push("rush-hour demand");
+    if (factors[1].on) drivers.push(cond.split(" / ")[0].toLowerCase() + " conditions in " + c.city);
+    if (factors[2].on) drivers.push("an active " + al[0].alert_type.toLowerCase() + " alert");
+    let text;
+    if (c.status_label === "Free Flow") {
+      text = c.display_name + " is flowing freely at " + c.avg_speed_kmh + " km/h, " + pct + "% of its free-flow speed." +
+        (drivers.length ? " Watch: " + drivers.join(" and ") + "." : " No rush-hour, weather or incident pressure detected.");
+    } else {
+      text = c.display_name + " is running at " + c.avg_speed_kmh + " km/h, only " + pct + "% of its " + c.free_flow_speed_kmh + " km/h free-flow speed. " +
+        (drivers.length ? "Likely drivers: " + drivers.join(", ") + "." : "No external driver found, this looks like organic congestion.") +
+        (delta > 0.15 ? " That is " + delta.toFixed(2) + " CI above the usual for this hour." : "");
+    }
+    return { pct, text, narrative: text, factors };
+  }
+  function openExplain(cid) {
+    const c = v3Corridors().find(x => x.corridor_id === cid);
+    if (!c) return;
+    V3.exCid = cid;
+    const e = explain(c), card = document.getElementById("explain-card");
+    card.innerHTML =
+      '<div class="ex-head"><span class="c-dot" style="background:' + c.color + '"></span><div><div class="ex-title">' + c.display_name + '</div><div class="ex-sub">' + c.city + ' · ' + c.cairo_time + '</div></div><button class="ex-x" aria-label="Close">×</button></div>' +
+      '<div class="ex-big"><b>' + c.avg_speed_kmh.toFixed(1) + '</b><span class="u">km/h</span><span class="ex-chip" style="color:' + c.color + '">' + c.status_label + '</span></div>' +
+      '<div class="ex-meter"><i style="width:' + Math.min(100, e.pct) + '%;background:' + c.color + '"></i></div>' +
+      '<div class="ex-meter-cap">' + e.pct + '% of ' + c.free_flow_speed_kmh + ' km/h free-flow · CI ' + c.congestion_index.toFixed(2) + '</div>' +
+      '<p class="ex-why">' + e.text + '</p><div class="ex-factors">' +
+      e.factors.map(f => '<div class="ex-f"><div class="ex-f-k' + (f.on ? '' : ' off') + '">' + f.k + '</div><div><div class="ex-f-bar"><i style="width:' + Math.round(f.w * 100) + '%;opacity:' + (f.on ? 1 : 0.35) + '"></i></div><div class="ex-f-d">' + f.d + '</div></div></div>').join('') +
+      '</div><div class="ex-foot">Explained from live speed, 7-day baseline, weather and alert data.</div>';
+    card.classList.add("open");
+    card.querySelector(".ex-x").onclick = closeExplain;
+    if (window.matchMedia("(max-width:900px)").matches) {
+      document.querySelector(".inspector").classList.add("collapsed");
+      document.body.classList.remove("insp-open");
+    }
+  }
+  function closeExplain() { V3.exCid = null; document.getElementById("explain-card").classList.remove("open"); }
+
+  // ---------- 2-hour replay ----------
+  function buildFrames() {
+    const rows = STATE.data.trends_2h || [], by = {}, tsMap = {}, times = [];
+    rows.forEach(r => {
+      if (!by[r.cairo_time]) { by[r.cairo_time] = {}; tsMap[r.cairo_time] = r.ts_ms || null; times.push(r.cairo_time); }
+      by[r.cairo_time][r.corridor_id] = { speed: r.avg_speed_kmh, ci: r.congestion_index };
+    });
+    V3.frames = times.map(t => ({ time: t, ts: tsMap[t], byCid: by[t] }));
+  }
+  function mins(t) {
+    if (!t) return NaN;
+    const m = String(t).trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?/i);
+    if (!m) return NaN;
+    let h = parseInt(m[1], 10);
+    const min = parseInt(m[2], 10);
+    const ap = m[3] ? m[3].toUpperCase() : null;
+    if (ap === "AM") { if (h === 12) h = 0; }
+    else if (ap === "PM") { if (h !== 12) h += 12; }
+    return h * 60 + min;
+  }
+  function setReplayVisuals(on) {
+    STATE.data.corridors.forEach(c => { const lid = "flow-" + c.corridor_id; if (map.getLayer(lid)) map.setLayoutProperty(lid, "visibility", on ? "none" : "visible"); });
+    if (map.getLayer("buses-layer")) map.setLayoutProperty("buses-layer", "visibility", on ? "none" : "visible");
+  }
+  function updateReplayLabel() {
+    const N = V3.frames.length, rng = document.getElementById("rp-range"), lbl = document.getElementById("rp-time"), live = document.getElementById("rp-live");
+    rng.style.setProperty("--fill", (100 * rng.value / N) + "%");
+    live.classList.toggle("on", !V3.replaying);
+    if (!V3.replaying) { lbl.innerHTML = "<b>Live</b>"; document.getElementById("rp-ago").textContent = "last 2 h"; document.getElementById("rp-badge-t").textContent = ""; return; }
+    const fr = V3.frames[V3.replayIdx], last = V3.frames[N - 1];
+    let d = (fr && last && fr.ts && last.ts) ? Math.max(0, Math.round((last.ts - fr.ts) / 60000)) : (mins(last && last.time) - mins(fr && fr.time));
+    if (Number.isFinite(d) && d < 0) d += 1440;
+    const agoTxt = Number.isFinite(d) ? (d >= 60 ? Math.floor(d / 60) + "h " + (d % 60) + "m ago" : d + " min ago") : "";
+    lbl.innerHTML = "<b>" + fr.time + " Cairo</b>";
+    document.getElementById("rp-ago").textContent = agoTxt;
+    document.getElementById("rp-badge-t").textContent = fr.time + " Cairo" + (agoTxt ? " · " + agoTxt : "");
+  }
+  function enterReplay(i) {
+    V3.replaying = true; V3.replayIdx = i;
+    document.body.classList.add("replaying");
+    popup && popup.remove();
+    setReplayVisuals(true); refreshCorridorSources(); updateReplayLabel();
+    if (V3.exCid) openExplain(V3.exCid);
+  }
+  function exitReplay() {
+    if (V3.playTimer) { clearInterval(V3.playTimer); V3.playTimer = null; }
+    document.getElementById("rp-play").innerHTML = IC.play;
+    const wasReplay = V3.replaying;
+    V3.replaying = false;
+    document.body.classList.remove("replaying");
+    document.getElementById("rp-range").value = V3.frames.length;
+    setReplayVisuals(false);
+    if (wasReplay) refreshCorridorSources();
+    updateReplayLabel();
+  }
+  function togglePlay() {
+    const N = V3.frames.length;
+    if (V3.playTimer) { clearInterval(V3.playTimer); V3.playTimer = null; document.getElementById("rp-play").innerHTML = IC.play; return; }
+    let i = V3.replaying ? V3.replayIdx : 0;
+    if (i >= N - 1) i = 0;
+    document.getElementById("rp-play").innerHTML = IC.pause;
+    enterReplay(i); document.getElementById("rp-range").value = i; updateReplayLabel();
+    V3.playTimer = setInterval(() => {
+      i++;
+      if (i >= N - 1) { exitReplay(); return; }
+      enterReplay(i); document.getElementById("rp-range").value = i; updateReplayLabel();
+    }, 420);
+  }
+
+  // ---------- presentation mode ----------
+  function setPresenting(on) {
+    V3.presenting = on;
+    document.body.classList.toggle("presenting", on);
+    document.getElementById("btn-present").classList.toggle("active", on);
+    if (on) { closeExplain(); closeHealth(); if (popup) popup.remove(); }
+  }
+
+  // ---------- guided tour ----------
+  function popupForCorridor(c) {
+    popup.setLngLat(corridorAnchor(c)).setHTML(
+      "<div class='pop-head'><span>" + c.display_name + "</span><span style='color:" + c.color + ";font-size:11.5px;'>" + c.status_label + "</span></div>" +
+      "<div class='pop-sub'>" + c.city + " · " + c.cairo_time + "</div>" +
+      "<div class='pop-row'><span class='pop-k'>Speed</span><span class='pop-v'>" + c.avg_speed_kmh + " / " + c.free_flow_speed_kmh + " km/h</span></div>" +
+      "<div class='pop-row'><span class='pop-k'>Congestion</span><span class='pop-v'>" + c.congestion_index + "</span></div>").addTo(map);
+  }
+  function tourStops() {
+    const cs = STATE.data.corridors, order = ["ring_road", "october_bridge", "corniche_el_nil", "salah_salem", "26_july_corridor", "alexandria_corniche"];
+    const bearings = [28, -32, 40, -20, 24, -35], list = [];
+    list.push({ title: "Egypt command center", text: "One live view of Cairo and Alexandria: six arterial corridors, eighteen transit buses and weather, streamed from Azure in one to two seconds.", cam: { center: [31.26, 30.05], zoom: 10.7, pitch: 52, bearing: -18 }, dwell: 7500 });
+    order.forEach((id, i) => {
+      const c = cs.find(x => x.corridor_id === id); if (!c) return;
+      list.push({ title: c.display_name, cid: id, text: () => explain(v3Corridors().find(x => x.corridor_id === id) || c).narrative,
+        cam: { center: corridorAnchor(c), zoom: c.city === "Alexandria" ? 12.6 : 12.9, pitch: 58, bearing: bearings[i] }, dwell: 7500 });
+    });
+    if (STATE.data.source_mode !== "azure_sql") {
+      const ring = cs.find(x => x.corridor_id === "ring_road");
+      list.push({ title: "Live incident detection", jam: true, text: "We trigger a gridlock on the Ring Road. The corridor turns dark red, a pulse marks the hotspot and the alert lands in the feed.",
+        cam: { center: ring ? corridorAnchor(ring) : [31.38, 30.05], zoom: 12.2, pitch: 55, bearing: 12 }, dwell: 8000 });
+    }
+    list.push({ title: "Two-hour trends", view: "trends", text: "Speed and congestion for all six corridors over the last two hours, aggregated by Stream Analytics.", dwell: 6500 });
+    list.push({ title: "Baselines and weather", view: "baselines", text: "Hour-by-hour weekly baselines define what normal looks like, and show how rain, wind and dust change speeds.", dwell: 6500 });
+    list.push({ title: "Alert center", view: "alerts", text: "Every anomaly is archived with severity, speed and congestion index, ready for review.", dwell: 6000 });
+    list.push({ title: "Real-time intelligence, end to end", text: "Ingest, process, store, visualize: Event Hubs, Stream Analytics, Azure SQL and this live command center.",
+      cam: { center: [31.26, 30.05], zoom: 10.2, pitch: 40, bearing: 0 }, dwell: 8000 });
+    return list;
+  }
+  function renderTourBar() {
+    const T = V3.tour, s = T.stops[T.i];
+    const bar = document.getElementById("tour-bar");
+    bar.classList.toggle("paused", T.paused);
+    document.getElementById("tb-count").textContent = "Guided tour · " + (T.i + 1) + " / " + T.stops.length;
+    document.getElementById("tb-title").textContent = s.title;
+    document.getElementById("tb-text").textContent = typeof s.text === "function" ? s.text() : s.text;
+    document.getElementById("tb-segs").innerHTML = T.stops.map((_, k) =>
+      '<div class="tb-seg ' + (k < T.i ? "done" : k === T.i ? "cur" : "") + '"' + (k === T.i ? ' style="--dwell:' + (s.dwell / 1000) + 's"' : "") + '><i></i></div>').join("");
+    document.getElementById("tb-pp").innerHTML = T.paused ? IC.play : IC.pause;
+  }
+  function clearTourTimers() { if (V3.tour) { V3.tour.timers.forEach(clearTimeout); V3.tour.timers = []; } }
+  function runStop(i) {
+    const T = V3.tour; if (!T) return;
+    clearTourTimers();
+    T.i = Math.max(0, Math.min(T.stops.length - 1, i));
+    const s = T.stops[T.i];
+    popup && popup.remove(); closeExplain();
+    setActiveView(s.view || "map");
+    if (s.jam && !STATE.jamSimulated) { document.getElementById("btn-simulate-jam").click(); T.jamStarted = true; }
+    if (!s.jam && T.jamStarted && STATE.jamSimulated && !s.view) { document.getElementById("btn-simulate-jam").click(); T.jamStarted = false; }
+    renderTourBar();
+    if (s.cam) {
+      map.flyTo({ center: s.cam.center, zoom: s.cam.zoom, pitch: STATE.pitch3d ? s.cam.pitch : 0, bearing: s.cam.bearing, duration: 2600, curve: 1.5, essential: true });
+      T.timers.push(setTimeout(() => { if (V3.tour) map.easeTo({ bearing: s.cam.bearing + 22, duration: Math.max(1000, s.dwell - 2750), easing: t => t, essential: true }); }, 2650));
+      const c = s.cid && v3Corridors().find(x => x.corridor_id === s.cid);
+      if (c) T.timers.push(setTimeout(() => { if (V3.tour) popupForCorridor(c); }, 2800));
+    }
+    T.timers.push(setTimeout(() => { if (T.i < T.stops.length - 1) runStop(T.i + 1); else endTour(); }, s.dwell));
+  }
+  function startTour() {
+    if (V3.tour) return;
+    const begin = () => {
+      if (V3.replaying) exitReplay();
+      V3.tour = { stops: tourStops(), i: 0, timers: [], paused: false, jamStarted: false };
+      V3.prevPresent = V3.presenting;
+      document.body.classList.add("touring");
+      setPresenting(true);
+      document.getElementById("tour-bar").classList.add("open");
+      runStop(0);
+    };
+    if (STATE.worldMode) { enterEgyptCommand(); setTimeout(begin, 2500); } else begin();
+  }
+  function endTour() {
+    const T = V3.tour; if (!T) return;
+    clearTourTimers();
+    if (T.jamStarted && STATE.jamSimulated) document.getElementById("btn-simulate-jam").click();
+    V3.tour = null;
+    document.body.classList.remove("touring");
+    document.getElementById("tour-bar").classList.remove("open");
+    popup && popup.remove();
+    setActiveView("map");
+    setPresenting(V3.prevPresent);
+    const cam = STATE.data.cameras[STATE.camera];
+    map.flyTo({ center: [cam.longitude, cam.latitude], zoom: cam.zoom, pitch: STATE.pitch3d ? 48 : 0, bearing: -10, duration: 1800 });
+  }
+  function tourStep(delta) { if (V3.tour) { V3.tour.paused = false; if (V3.tour.i + delta >= V3.tour.stops.length) endTour(); else runStop(V3.tour.i + delta); } }
+  function tourTogglePause() {
+    const T = V3.tour; if (!T) return;
+    T.paused = !T.paused;
+    if (T.paused) { clearTourTimers(); renderTourBar(); } else runStop(T.i);
+  }
+
+  // ---------- Azure health ----------
+  const HEALTH = [
+    { id: "eh", name: "Event Hubs", sub: "Ingestion" },
+    { id: "asa", name: "Stream Analytics", sub: "Real-time processing" },
+    { id: "sql", name: "Azure SQL", sub: "Serving store" }
+  ];
+  function healthResult(id) {
+    const demo = STATE.data.source_mode !== "azure_sql", err = STATE.data.sql_error, j = (a, b) => Math.round(a + Math.random() * (b - a));
+    if (id === "sql") {
+      if (err) return { s: "bad", v: "Unreachable", sub: "Falling back to simulation" };
+      if (demo) return { s: "ok", v: j(34, 66) + " ms", sub: "Simulated query latency" };
+      const lat = STATE.data.sql_latency_ms != null ? STATE.data.sql_latency_ms + " ms" : "Connected";
+      return { s: "ok", v: lat, sub: "v_latest_* views responding" };
+    }
+    if (id === "eh") return demo ? { s: "ok", v: j(380, 460) + " ev/s", sub: "0 throttled requests" } : err ? { s: "warn", v: "Unknown", sub: "Not verifiable (SQL down)" } : { s: "ok", v: "Inferred", sub: "Fresh data is arriving" };
+    return demo ? { s: "ok", v: "1." + j(0, 4) + " s delay", sub: STATE.jamSimulated ? "Anomaly detected · alert emitted" : "Watermark on time" } : err ? { s: "warn", v: "Unknown", sub: "Not verifiable (SQL down)" } : { s: "ok", v: "Inferred", sub: "Results are fresh" };
+  }
+  function overallDot(cls) { const d = document.getElementById("h-dot"); d.className = "h-dot " + cls; }
+  function runHealthCheck() {
+    const rows = document.querySelectorAll(".hp-row");
+    if (!rows.length) return;
+    rows.forEach(r => { r.querySelector(".h-dot").className = "h-dot busy"; r.querySelector(".hp-val").textContent = "Checking…"; });
+    overallDot("busy");
+    const applyRes = (resMap) => {
+      const list = HEALTH.map(svc => resMap[svc.id] || { s: "warn", v: "Unknown", sub: "No data" });
+      list.forEach((r, i) => {
+        rows[i].querySelector(".h-dot").className = "h-dot " + r.s;
+        rows[i].querySelector(".hp-val").textContent = r.v;
+        rows[i].querySelector(".hp-sub").textContent = r.sub;
+      });
+      overallDot(list.some(x => x.s === "bad") ? "bad" : list.some(x => x.s === "warn") ? "warn" : "ok");
+    };
+    if (STATE.data.api_url) {
+      fetch(STATE.data.api_url + "/api/health", { cache: "no-store" })
+        .then(r => r.json())
+        .then(d => {
+          applyRes({ eh: d.eh, asa: d.asa, sql: d.sql });
+          if (d.sql && d.sql.s === "ok") {
+            STATE.data.sql_error = null;
+            const errEl = document.getElementById("hp-err");
+            if (errEl) { errEl.textContent = ""; errEl.classList.remove("show"); }
+            if (STATE._syncModeButtons) STATE._syncModeButtons();
+          }
+          document.getElementById("hp-foot").textContent = "Real-time Azure SQL ping & stream freshness check (db_egypt_traffic).";
+        })
+        .catch(() => {
+          applyRes({
+            eh: healthResult("eh"),
+            asa: healthResult("asa"),
+            sql: { s: "bad", v: "API offline", sub: "Local health endpoint unreachable" }
+          });
+        });
+      return;
+    }
+    const results = [];
+    HEALTH.forEach((svc, i) => setTimeout(() => {
+      const r = healthResult(svc.id); results.push(r);
+      const row = rows[i]; row.querySelector(".h-dot").className = "h-dot " + r.s;
+      row.querySelector(".hp-val").textContent = r.v; row.querySelector(".hp-sub").textContent = r.sub;
+      if (results.length === HEALTH.length) overallDot(results.some(x => x.s === "bad") ? "bad" : results.some(x => x.s === "warn") ? "warn" : "ok");
+    }, 300 + i * 250));
+    document.getElementById("hp-foot").textContent = "Demo mode: simulated service telemetry.";
+  }
+  function closeHealth() { V3.healthOpen = false; const p = document.getElementById("health-pop"); if (p) p.classList.remove("open"); }
+
+  // ---------- init ----------
+  function initV3() {
+    const ui = document.getElementById("command-ui");
+    ui.insertAdjacentHTML("beforeend",
+      '<div class="replay-badge" id="replay-badge">Replay · <span id="rp-badge-t"></span></div>' +
+      '<div class="replay-dock glass" id="replay-dock">' +
+        '<button class="rp-play" id="rp-play" aria-label="Play replay">' + IC.play + '</button>' +
+        '<div class="rp-mid"><div class="rp-top"><span id="rp-time"><b>Live</b></span><span id="rp-ago">last 2 h</span></div>' +
+        '<input class="rp-range" id="rp-range" type="range" min="0" max="1" value="1" step="1" aria-label="Replay the last two hours"></div>' +
+        '<button class="rp-live on" id="rp-live"><i></i><span>Live</span></button></div>' +
+      '<div class="explain-card glass" id="explain-card" role="dialog" aria-label="Corridor explanation"></div>' +
+      '<div class="health-pop glass" id="health-pop"><div class="hp-head"><div class="hp-title">Azure pipeline health</div><button class="hp-run" id="hp-run">Run check</button></div>' +
+        '<div class="hp-mode-row"><span class="hp-mode-lbl">Data source</span><div class="hp-seg"><button class="hp-seg-btn" id="mode-mock-btn" data-mode="mock">Mock</button><button class="hp-seg-btn" id="mode-sql-btn" data-mode="sql">Live SQL</button></div></div>' +
+        HEALTH.map(s => '<div class="hp-row"><span class="h-dot busy"></span><div><div class="hp-name">' + s.name + '</div><div class="hp-sub">' + s.sub + '</div></div><div class="hp-val">…</div></div>').join("") +
+        '<div class="hp-err" id="hp-err"></div><div class="hp-foot" id="hp-foot"></div></div>' +
+      '<div class="tour-bar glass" id="tour-bar"><div class="tb-top"><span id="tb-count"></span></div><div class="tb-title" id="tb-title"></div><div class="tb-text" id="tb-text"></div>' +
+        '<div class="tb-segs" id="tb-segs"></div><div class="tb-ctrl"><div class="tb-btns"><button class="tb-btn" id="tb-prev" aria-label="Previous">' + IC.prev + '</button><button class="tb-btn" id="tb-pp" aria-label="Pause">' + IC.pause + '</button><button class="tb-btn" id="tb-next" aria-label="Next">' + IC.next + '</button></div><button class="tb-exit" id="tb-exit">End tour · Esc</button></div></div>' +
+      '<div class="present-chip glass"><span class="pc-live"><i></i>LIVE</span><span class="pc-title">Egypt Traffic &amp; Transit</span><span class="pc-time" id="pc-time">--:--:--</span><button class="pc-exit" id="pc-exit">Esc to exit</button></div>');
+    document.querySelector(".bottom-controls").insertAdjacentHTML("beforeend",
+      '<div class="ctrl-pill glass"><button class="ctrl-btn" id="btn-tour">' + IC.tour + 'Tour</button><button class="ctrl-btn" id="btn-present">' + IC.present + 'Present</button><button class="ctrl-btn" id="btn-health"><span class="h-dot busy" id="h-dot"></span>Azure</button></div>');
+    document.getElementById("btn-enter-hub").insertAdjacentHTML("afterend", '<button class="tour-cta" id="btn-tour-world">Watch the guided tour</button>');
+    document.querySelector(".insp-head").insertAdjacentHTML("beforeend", '<span class="insp-chev"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg></span>');
+
+    // replay
+    buildFrames();
+    const rng = document.getElementById("rp-range"), N = V3.frames.length;
+    if (N < 2) document.getElementById("replay-dock").style.display = "none";
+    rng.max = N; rng.value = N; updateReplayLabel();
+    rng.addEventListener("input", () => {
+      if (V3.playTimer) { clearInterval(V3.playTimer); V3.playTimer = null; document.getElementById("rp-play").innerHTML = IC.play; }
+      const v = +rng.value; if (v >= N) exitReplay(); else enterReplay(v);
+    });
+    document.getElementById("rp-play").addEventListener("click", togglePlay);
+    document.getElementById("rp-live").addEventListener("click", exitReplay);
+
+    // explain via map + hubs
+    map.on("click", "corridors-core", e => openExplain(e.features[0].properties.corridor_id));
+    map.on("click", "corridors-node-circle", e => openExplain(e.features[0].properties.corridor_id));
+    map.on("click", "buses-layer", showBusPopup);
+
+    // tour + presentation + health
+    document.getElementById("btn-tour").addEventListener("click", startTour);
+    document.getElementById("btn-tour-world").addEventListener("click", startTour);
+    document.getElementById("tb-prev").addEventListener("click", () => tourStep(-1));
+    document.getElementById("tb-next").addEventListener("click", () => tourStep(1));
+    document.getElementById("tb-pp").addEventListener("click", tourTogglePause);
+    document.getElementById("tb-exit").addEventListener("click", endTour);
+    document.getElementById("btn-present").addEventListener("click", () => setPresenting(!V3.presenting));
+    document.getElementById("pc-exit").addEventListener("click", () => setPresenting(false));
+    document.getElementById("btn-health").addEventListener("click", e => {
+      e.stopPropagation();
+      V3.healthOpen = !V3.healthOpen;
+      document.getElementById("health-pop").classList.toggle("open", V3.healthOpen);
+      if (V3.healthOpen) runHealthCheck();
+    });
+    document.getElementById("hp-run").addEventListener("click", runHealthCheck);
+    function syncModeButtons() {
+      const isSql = STATE.data.source_mode === "azure_sql" && !STATE.data.sql_error;
+      document.getElementById("mode-mock-btn").classList.toggle("active", !isSql);
+      document.getElementById("mode-sql-btn").classList.toggle("active", isSql);
+      const errEl = document.getElementById("hp-err");
+      if (STATE.data.sql_error) { errEl.textContent = STATE.data.sql_error; errEl.classList.add("show"); }
+      else { errEl.textContent = ""; errEl.classList.remove("show"); }
+    }
+    syncModeButtons();
+    STATE._syncModeButtons = syncModeButtons;
+    document.querySelectorAll(".hp-seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.mode === "sql" ? "sql" : "mock";
+        STATE.activeMode = target;
+        if (STATE.data.api_url) {
+          fetch(STATE.data.api_url + "/api/live?mode=" + target, { cache: "no-store" })
+            .then(r => r.json())
+            .then(newPayload => { if (STATE.activeMode === target) updateAppPayload(newPayload); })
+            .catch(() => {});
+        }
+      });
+    });
+    document.addEventListener("click", e => { if (V3.healthOpen && !e.target.closest("#health-pop")) closeHealth(); });
+    window.addEventListener("keydown", e => {
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test((e.target.tagName || ""))) return;
+      if (e.key === "Escape") {
+        if (V3.tour) endTour(); else if (V3.presenting) setPresenting(false); else { closeExplain(); closeHealth(); }
+      } else if (STATE.worldMode) { return; }
+      else if (V3.tour && e.key === "ArrowRight") tourStep(1);
+      else if (V3.tour && e.key === "ArrowLeft") tourStep(-1);
+      else if (V3.tour && e.key === " ") { e.preventDefault(); tourTogglePause(); }
+      else if (e.key === "p" || e.key === "P") setPresenting(!V3.presenting);
+      else if (e.key === "t" || e.key === "T") { V3.tour ? endTour() : startTour(); }
+    });
+
+    // mobile inspector bottom sheet
+    const insp = document.querySelector(".inspector"), mq = window.matchMedia("(max-width:900px)");
+    if (mq.matches) insp.classList.add("collapsed");
+    document.querySelector(".insp-head").addEventListener("click", () => {
+      if (!mq.matches) return;
+      insp.classList.toggle("collapsed");
+      document.body.classList.toggle("insp-open", !insp.classList.contains("collapsed"));
+    });
+    mq.addEventListener("change", () => { insp.classList.toggle("collapsed", mq.matches); document.body.classList.remove("insp-open"); });
+
+    document.querySelectorAll(".seg-btn").forEach(btn => btn.addEventListener("click", () => {
+      if (mq.matches && btn.dataset.view !== "map") { insp.classList.add("collapsed"); document.body.classList.remove("insp-open"); }
+    }));
+
+    // smooth 1-second 12-hour clock
+    setInterval(() => {
+      const t12 = formatCairo12h(null, true);
+      const busCount = STATE.busProgress ? STATE.busProgress.length : 0;
+      document.getElementById("insp-clock").textContent = t12 + " · " + busCount + " buses";
+      document.getElementById("pc-time").textContent = t12 + " Cairo";
+    }, 1000);
+    setInterval(() => {
+      if (STATE.data.api_url && !V3.replaying && !document.hidden) {
+        const reqMode = STATE.activeMode || "sql";
+        fetch(STATE.data.api_url + "/api/live?mode=" + reqMode, { cache: "no-store" })
+          .then(r => r.json())
+          .then(newPayload => { if ((STATE.activeMode || "sql") === reqMode) updateAppPayload(newPayload); })
+          .catch(() => {});
+      }
+    }, 10000);
+    setTimeout(runHealthCheck, 1200);
+    requestAnimationFrame(v3Frame);
+  }
+
+  function updateAppPayload(payload) {
+    if (!STATE || !payload) return;
+    STATE.data = payload;
+    if (payload.corridors) {
+      STATE.polyMetrics = Object.fromEntries(payload.corridors.map(c => [c.corridor_id, computePolylineMetrics(c.polyline)]));
+    }
+    const modeChanged = payload.source_mode !== STATE.lastSourceMode;
+    STATE.lastSourceMode = payload.source_mode;
+    if (modeChanged && popup) popup.remove();
+    const isSql = payload.source_mode === "azure_sql";
+    const incoming = payload.vehicles || [];
+    if (modeChanged || !STATE.busProgress || !STATE.busProgress.length) {
+      STATE.busProgress = incoming.map((v, i) => makeBus(v, i, payload.corridors, STATE.polyMetrics, isSql));
+    } else {
+      const prevById = Object.fromEntries(STATE.busProgress.map(b => [b.vehicle_id, b]));
+      STATE.busProgress = incoming.map((v, i) => {
+        const old = prevById[v.vehicle_id];
+        if (!old) return makeBus(v, i, payload.corridors, STATE.polyMetrics, isSql);
+        old.speed_kmh = Math.max(10, Math.min(80, Number(v.speed_kmh) || old.speed_kmh || 35));
+        old.cairo_time = v.cairo_time || old.cairo_time || "";
+        return old;
+      });
+    }
+    buildFrames();
+    const rpDock = document.getElementById("replay-dock");
+    const rpRng = document.getElementById("rp-range");
+    if (rpDock && rpRng) {
+      const N = V3.frames.length;
+      rpDock.style.display = N < 2 ? "none" : "flex";
+      rpRng.max = N;
+      if (!V3.replaying) rpRng.value = N;
+      updateReplayLabel();
+    }
+    if (!STATE.worldMode && map) {
+      refreshCorridorSources();
+      const bSrc = map.getSource("buses");
+      if (bSrc) bSrc.setData(buildBusesGeoJSON());
+    }
+    renderInspector();
+    if (STATE.view !== "map") updateActiveSheetInPlace(STATE.view);
+    if (V3.exCid && !V3.tour) {
+      const c = v3Corridors().find(x => x.corridor_id === V3.exCid);
+      const exKey = c ? (c.avg_speed_kmh + "|" + c.congestion_index + "|" + c.status_label) : "";
+      if (exKey !== V3.lastExKey) { V3.lastExKey = exKey; openExplain(V3.exCid); }
+    }
+    if (STATE._syncModeButtons) STATE._syncModeButtons();
+  }
+
+  window.addEventListener("message", function(event) {
+    if (event.data && event.data.type === "streamlit:render") {
+      const payload = event.data.args && event.data.args.payload;
+      if (payload) {
+        if (!INITIALIZED) {
+          INITIALIZED = true;
+          initApp(payload);
+          initV3();
+        }
+      }
+      window.parent.postMessage({ isStreamlitMessage: true, type: "streamlit:setFrameHeight", height: window.innerHeight || 900 }, "*");
+    }
+  });
+
+  window.parent.postMessage({ isStreamlitMessage: true, type: "streamlit:componentReady", apiVersion: 1 }, "*");
+  window.parent.postMessage({ isStreamlitMessage: true, type: "streamlit:setFrameHeight", height: window.innerHeight || 900 }, "*");
+})();
+</script>
+</body>
+</html>
