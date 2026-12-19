@@ -35,8 +35,25 @@ flowchart LR
 | :--- | :--- |
 | **Ahmed Daoud** *(Team Leader)* | Live Spatial Command Dashboard & Demo Lead |
 | **Ahmed Mohammed** | Data Ingestion & Containerized Producers (`producers/`) |
-| **Ahmed Hassan** | Azure Event Hubs & Stream Analytics |
+| **Ahmed Hassan** | Azure Cloud Infrastructure, Batch & Real-Time Data Engineering |
 | **Omar Ebied** | Azure SQL Database & Analytical Views |
+
+---
+
+## My Contributions — Ahmed Hassan
+
+**Role:** Azure Cloud Infrastructure, Batch & Real-Time Data Engineering
+
+- Designed and implemented a simplified Lambda Architecture supporting real-time traffic analytics and historical batch processing.
+- Provisioned and integrated Azure Event Hubs, ADLS Gen2, Azure Stream Analytics, Azure Synapse Analytics, and Azure SQL Database.
+- Implemented real-time stream processing using tumbling windows, congestion calculations, anomaly detection, and Azure Functions integration for automated Discord alerts.
+- Developed an automated batch ingestion framework comprising one master pipeline, three child pipelines, three Mapping Data Flows, and seven hourly scheduled triggers.
+- Implemented hybrid ETL/ELT workflows for Avro data extraction, JSON parsing, SQL staging, and dimensional warehouse loading.
+- Enabled incremental loading, parallel processing, batch tracking, duplicate prevention, and failure recovery in collaboration with the database engineering team.
+- Configured managed identities and role-based access control (RBAC) for secure service-to-service authentication.
+- Validated batch ingestion by successfully processing 12 Avro files containing 3,888 vehicle GPS records, with zero rejected or duplicate records.
+
+**Technologies:** Microsoft Azure · Azure Event Hubs · ADLS Gen2 · Azure Stream Analytics · Azure Synapse Analytics · Azure SQL Database · SQL · Mapping Data Flows · Azure Functions · Apache Avro
 
 ---
 
